@@ -1,0 +1,16 @@
+{
+  "name": "pstack-copilot",
+  "owner": {
+    "name": "mikkovor"
+  },
+  "metadata": {
+    "description": "pstack for GitHub Copilot CLI, generated from cursor/plugins"
+  },
+  "plugins": [
+    {
+      "name": "pstack",
+      "source": "./pstack",
+      "description": "poteto's pstack skills and agents, ported to GitHub Copilot CLI."
+    }
+  ]
+}
