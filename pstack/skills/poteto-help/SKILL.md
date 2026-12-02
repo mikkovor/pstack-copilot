@@ -100,7 +100,7 @@ Close calls:
 
 Copilot CLI mappings used by pstack:
 
-- Slop stripping runs directly against the branch diff; UI verification uses Playwright or `browser-use`, and CLI verification uses shell runs with captured stdout/stderr.
+- Review the branch diff directly. Verify behavior through the repo's own UI driver, CLI, service client, or library tests, whichever exercises the change.
 - Recurring checks use Copilot CLI's `/every` command or the `manage_schedule` tool; new skills are authored directly in `.github/skills/<name>/SKILL.md`.
 - pstack has no `/orchestrate` skill. If the slash menu shows `/orchestrate`, another plugin provides it.
 

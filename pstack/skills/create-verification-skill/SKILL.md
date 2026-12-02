@@ -12,9 +12,9 @@ Every serious project needs a scripted way to drive the real app and prove behav
 
 Answer these from the codebase and only ask the user what you cannot observe:
 
-- **Surface:** what does a user actually touch? A web UI, a CLI/TUI, a desktop app, an API, a library? A repo can have several; pick the primary one and note the rest.
+- **Surface:** what does a user actually touch? A web UI, a CLI/TUI, a desktop app, an API, a mobile app, a library? A repo can have several; pick the primary one and note the rest.
 - **Run:** how does the app start locally? Prefer the repo's own documented dev command (package scripts, Makefile, README quickstart). Note ports, env vars, seed data, auth.
-- **Drive:** how can an agent interact with it programmatically? Existing harnesses first — Playwright/Cypress specs, `dotnet test` (xUnit), `pnpm test` (Vitest), curl-able endpoints. Only then pick a generic recipe: Playwright or Copilot CLI's `browser-use` tools for web UIs, PowerShell/child-process runs with fixed input for CLIs, plain HTTP (`Invoke-RestMethod`/`curl`) for ASP.NET Core APIs (with isolated test DB/schema or rolled-back EF Core transactions).
+- **Drive:** how can an agent interact with it programmatically? Look in the project's tests and CI for a harness that drives the actual interface. If none exists, choose the smallest driver for that interface: invoke a library's public API, send a service request, run a command with fixed input, or drive a device or UI. Name the exact command and the observable result.
 - **Observe:** what evidence can be captured? Screenshots, terminal transcripts, response bodies, logs, exit codes, DB state.
 - **Isolate:** can two instances run side by side (ports, data dirs, profiles)? If not, say so in the generated skill: refusing to double-drive a shared instance beats corrupting the user's session.
 

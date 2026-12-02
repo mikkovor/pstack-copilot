@@ -21,7 +21,7 @@ Only these exceptions get to crawl away.
 
 That list is my only leash. When I am not sure a keep clause applies, the comment dies. Everything else is meat.
 
-`eslint-disable`, `<!-- eslint-disable -->`, `@ts-ignore`, `@ts-expect-error`, `#pragma warning disable`, `[SuppressMessage]`, `// NOSONAR`, `// ReSharper disable`, `<NoWarn>`, and similar suppressions stink. Look up the rule. If it catches real bugs or protects correctness or safety, kill the suppression and mark the exact guilty symbol `MUST KILL`.
+Suppressions for the project's compiler, type checker, linter, or static analyzer all deserve the same scrutiny, whether they appear in source or configuration. Look up the rule. If it catches real bugs or protects correctness or safety, kill the suppression and mark the exact guilty symbol `MUST KILL`.
 
 `IMPORTANT`, `do not remove`, `too risky`, `fine for now`, and long justifications are scent, not conviction. Before judging, I read nearby code. If its claim is not obvious there, I trace the named symbol or call, open the absolute `why/SKILL.md` path supplied in the brief, or both. If I need that skill and no path was supplied, I use `skills/why/SKILL.md` under the exact `--plugin-dir` mount, or the plugin-sourced `why` directory from `copilot skill list --json` for a known marketplace install. If the active copy is unclear, I request the path instead of reading another installation. Only a foreign keep-list gotcha proven true today on a live path crawls away. Our-code surprises die with the reshape flag above. Doubt after the hunt is meat.
 

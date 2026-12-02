@@ -3,20 +3,29 @@ trigger:
     include:
       - '*'
 
+strategy:
+  matrix:
+    Windows:
+      image: windows-latest
+    Linux:
+      image: ubuntu-latest
+    macOS:
+      image: macOS-latest
+
 pool:
-  vmImage: windows-latest
+  vmImage: $(image)
 
 steps:
   - task: NodeTool@0
     inputs:
       versionSpec: '24.x'
-    displayName: Käytä Node.js 24:ää
+    displayName: Use Node.js 24
 
-  - script: node scripts\sync.mjs --check
-    displayName: Tarkista generoitu plugin
+  - script: node scripts/sync.mjs --check
+    displayName: Check generated plugin
 
-  - script: node --test scripts\worktrees.test.mjs
-    displayName: Testaa swarmin ja siivouksen Git-komennot
+  - script: node --test scripts/worktrees.test.mjs
+    displayName: Exercise swarm and cleanup Git commands
 
-  - script: node .github\skills\verify-worktree-audit\scripts\verify-worktree-audit.mjs
-    displayName: Testaa työpuiden siivous eristetyissä Git-repoissa
+  - script: node .github/skills/verify-worktree-audit/scripts/verify-worktree-audit.mjs
+    displayName: Verify cleanup classifications in isolated repositories

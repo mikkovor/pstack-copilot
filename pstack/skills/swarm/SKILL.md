@@ -24,7 +24,7 @@ Open a `todos` table (`sql` tool) with one entry per phase before launching anyt
 
 ## Phase B: Fan out
 
-Before spawning any editing or building worker, give it a new branch and checkout with `git worktree add -b <worker-branch> <path> <base-branch>`. Choose an unused branch and directory for each worker and pass the absolute checkout path in its brief. Skip worktrees for pure read-only slices. Follow the local Windows port/DB/build isolation rules in the [poteto-mode](../poteto-mode/SKILL.md) skill.
+Before spawning any editing or building worker, give it a new branch and checkout with `git worktree add -b <worker-branch> <path> <base-branch>`. Choose an unused branch and directory for each worker and pass the absolute checkout path in its brief. Skip worktrees for pure read-only slices. Follow the worker isolation rules in the [poteto-mode](../poteto-mode/SKILL.md) skill.
 
 Spawn all N workers in one message with `agent_type: "general-purpose"`, `mode: "background"`, and the step 3 `model` + `reasoning_effort` (omitted for `auto` or `inherit-parent`).
 

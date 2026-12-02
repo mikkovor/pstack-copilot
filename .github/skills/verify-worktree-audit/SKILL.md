@@ -13,7 +13,7 @@ description: "Verify deletion-safety invariants of copilot/scripts/worktree-audi
   - `copilot/scripts/worktree-audit.mjs` (source overlay)
   - `pstack/skills/poteto-mode/scripts/worktree-audit.mjs` (compiled plugin copy checked for byte parity)
 - **Covered functions and logic:** CLI option/base-ref resolution (`-b`, `origin/HEAD`), `run`, `git`, `normalizePath`, `dirSizeBytes`, `loadPrs` (`az` + `gh` parsing and `rankState`/`sortPrs`), session path matching, and bucket precedence for readable worktrees (`hold-wip` > `hold-open-pr` > `verify-recent-chat` > `hold-untracked` > `safe` > `review`).
-- **Baseline:** public port version `0.15.48`. Run the check against the actual overlay and generated copy after changing either one.
+- **Baseline:** public port version `0.15.49`. Run the check against the actual overlay and generated copy after changing either one.
 
 ## Why this tool
 
@@ -37,7 +37,7 @@ JavaScript / Node.js has no built-in static SMT or formal verifier in this zero-
    - *Property:* Any worktree whose `HEAD` is not an ancestor of `base` (`MERGED = no`) and has no matching PR (`PR = -`), including detached HEADs, must never be classified `safe`.
    - *Harm:* Marking unmerged commits without a PR as `safe` allows unreviewed commit loss during cleanup.
 6. **P6 (`structural-and-readonly-safety`)**
-   - *Property:* The main worktree never appears in candidate rows; rows sort by descending size; `-b <base>` overrides `origin/HEAD`; audit execution leaves working files and `COPILOT_HOME` unmodified; and `copilot/scripts/worktree-audit.mjs` matches `pstack/skills/poteto-mode/scripts/worktree-audit.mjs`.
+   - *Property:* The main worktree never appears in candidate rows; rows sort by descending size; `-b <base>` overrides `origin/HEAD`; audit execution leaves working files and `COPILOT_HOME` unmodified; and the published script matches the source. When the review host is unknown or its CLI fails, even a clean merged checkout reports `PR = ?` and `review`.
    - *Harm:* Mutating state or emitting the main worktree violates the read-only contract and risks the primary checkout.
 7. **P7 (`hold-untracked-files`)**
    - *Property:* An untracked-only worktree with no open PR or recent session must be `hold-untracked`, even if merged and even if Git is configured to hide untracked files. P2 and P3 still take precedence when applicable.

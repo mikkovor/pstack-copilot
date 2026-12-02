@@ -22,7 +22,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 
 const execFile = promisify(execFileCb);
@@ -181,7 +181,8 @@ async function initRepoWithOrigin(baseDir, name, forge) {
   await execFile("git", ["init", "--bare", "-b", "main", originDir]);
   await execFile("git", ["init", "-b", "main", mainDir]);
   await commit(mainDir, "init", { "tracked.txt": "base\n", "deleteme.txt": "keep\n" });
-  const originRemote = forge === "ado" ? `file://${originDir.replace(/\\/g, "/").replace(/^([A-Za-z]:)/, "/$1")}` : originDir;
+  const originRemote = forge === "ado" ? "https://dev.azure.com/fixture/project/_git/repo" : "https://github.com/fixture/repo.git";
+  await git(mainDir, "config", `url.${pathToFileURL(originDir).href}.insteadOf`, originRemote);
   await git(mainDir, "remote", "add", "origin", originRemote);
   await git(mainDir, "push", "-u", "origin", "main");
   await execFile("git", ["--git-dir", originDir, "symbolic-ref", "HEAD", "refs/heads/main"]);
@@ -691,6 +692,16 @@ try {
           "P5 unmerged-without-pr-never-safe",
           `matrix-gh (default main base): release-only branch expected merged=no/bucket=review, got merged=${relOnlyRow?.merged}/bucket=${relOnlyRow?.bucket}`,
         );
+      }
+      const mergedPath = join(phaseDir, "wt-missing-pr-state");
+      await addWorktree(mainDir, mergedPath, "merged-without-provider", { baseRef: "main" });
+      for (const reason of ["unavailable", "unknown host"]) {
+        if (reason === "unknown host") await git(mainDir, "remote", "set-url", "origin", "ssh://git@code.example.invalid/team/repo.git");
+        const found = indexRows(await runAudit({ repoDir: mainDir, copilotHome, stubDir, ghJsonPath: reason === "unknown host" ? ghJsonPath : "", baseArg: "main" }));
+        const row = found.get(normKey(mergedPath));
+        if (row?.pr !== "?" || row?.bucket !== "review") {
+          recordFailure("P6 structural-and-readonly-safety", `${reason}: clean merged worktree with unknown PR state got ${row?.pr}/${row?.bucket}, expected ?/review`);
+        }
       }
     });
   }

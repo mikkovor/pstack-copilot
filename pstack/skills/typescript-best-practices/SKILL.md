@@ -1,13 +1,11 @@
 ---
 name: typescript-best-practices
-description: 'TypeScript best practices. Use when reading or editing any .ts, .tsx, or Vue <script setup lang="ts"> file.'
+description: 'TypeScript best practices. Use when reading or editing TypeScript code.'
 ---
 
 # TypeScript best practices
 
 Apply the [type-system-discipline](../principle-type-system-discipline/SKILL.md) principle skill first.
-
-For Vue 3 (`ClientApp`), apply these rules inside `<script setup lang="ts">`, composables, and Pinia stores. Never hand-edit NSwag-generated API clients between Web and API layers.
 
 | Rule | Summary |
 |------|---------|

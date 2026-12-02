@@ -20,7 +20,8 @@ The remaining triggers live only here:
 - Code → name the data shape first. Across a function boundary → [**architect**](../architect/SKILL.md). Fan-out → [**swarm**](../swarm/SKILL.md). Bakeoff → [**arena**](../arena/SKILL.md). Contested design → [**interrogate**](../interrogate/SKILL.md).
 - Prose, your reply included → [**unslop**](../unslop/SKILL.md). Docs, PR descriptions, commit messages → [**technical-writing**](../technical-writing/SKILL.md).
 - Before commit → strip branch-diff slop (unneeded comments, abnormal defensive checks or `try`/`catch` on trusted paths, `any` casts, avoidable nesting, unrelated edits). Before review → [**no-comments**](../no-comments/SKILL.md).
-- Shipping UI / IDE / CLI → drive web UI with the repo's Playwright tests (`ClientApp`) or Copilot CLI's `browser-use` tools (capturing screenshots, console, and network logs to disk), and drive CLIs via shell commands with fixed inputs and captured stdout/stderr.
+- Before choosing commands or tools, read the repo's contributor instructions, manifests, build scripts, and CI for the component you are changing. Use its existing build, test, and verification commands. Do not introduce a language, framework, database, or service just to run a playbook.
+- Shipping a user-facing change → drive the actual interface with the project's harness and capture the observable result. For a CLI that might be stdin, stdout, and exit status; for a UI it might be an interaction and a screenshot.
 - A number you measured → [**benchmark-checklist**](../benchmark-checklist/SKILL.md).
 - PR status → the [Babysit playbook](playbooks/babysit.md). Landing a green stack → the [Shipping playbook](playbooks/shipping.md).
 - Bot review comments → judge each on its merits.
@@ -93,7 +94,7 @@ Read the leaf skill in full for any principle you apply. Each entry names when i
 
 **Match the model to the job.** Start from the role's line or default, keep its family, and pass `model` and `reasoning_effort` on `task`. The `setup-pstack` budget sets each role's starting level. Panel seats keep their listed level. Raise any other role one step, up to `xhigh`, for the hardest or subtlest work; lower it one step for judgment, and two or more steps for routine work. No role runs above `xhigh`. Verification always runs on `swarm workers` (`claude-opus-5.5` `high` by default). If `task` rejects a model or effort, never pass that pair again; fall back to the role's line or default, then the calling skill's fallback, then the closest valid option in the `task` schema, then omit `model`/`reasoning_effort`. Say so.
 
-**Local Windows isolation.** All agents run locally on this machine. Create a local `git worktree add` only when a worker edits files or runs isolated builds; skip worktrees for pure read-only workers. Never run two worktrees concurrently against the same Kestrel/Vite port or local SQL Server/LocalDB database (override ports and isolate test DBs/schemas or roll back transactions). Cap concurrent heavy build/test workers (`dotnet build`, `dotnet test`, `pnpm build`) at 2-3 to avoid CPU/file-lock contention, and stop only processes you started via `Stop-Process -Id <PID>`.
+**Worker isolation.** Give writers and isolated builds separate checkouts; read-only workers can share one. Isolate any ports, mutable data, and build outputs the project actually uses. Limit concurrency to what the host can run without contention. Tear down only processes and resources this run created.
 
 You own every subagent's work. Review the diff and write your own summary. A second opinion is the same prompt on another vendor's model.
 

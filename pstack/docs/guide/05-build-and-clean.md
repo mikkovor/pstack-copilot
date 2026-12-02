@@ -52,7 +52,7 @@ In context, that's enough. [`/tdd`](../../skills/tdd/SKILL.md) writes the smalle
 
 ## Load the TypeScript rules by name
 
-[`typescript-best-practices`](../../skills/typescript-best-practices/SKILL.md) turns the type-system principles into concrete rules: discriminated unions, `unknown` at boundaries, exhaustive variants, schema-derived types. Copilot CLI auto-loads it when reading or editing `.ts`, `.tsx`, or Vue `<script setup lang="ts">` files, and you can also invoke `/pstack:typescript-best-practices` directly.
+[`typescript-best-practices`](../../skills/typescript-best-practices/SKILL.md) turns the type-system principles into concrete rules: discriminated unions, `unknown` at boundaries, exhaustive variants, schema-derived types. Copilot CLI can select it when working with TypeScript, or you can invoke `/pstack:typescript-best-practices` directly.
 
 ## Clean before you commit
 

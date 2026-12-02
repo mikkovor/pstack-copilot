@@ -1,7 +1,7 @@
-# pstack-portin ylläpito
+# Maintaining the pstack port
 
-`pstack/` on asennettava plugin, ei muokkauskohde. Muuta taitojen, agenttien ja oppaiden Copilot-sovituksia tiedostossa `scripts/sync.mjs`. Muuta ajonaikaisia apuskriptejä kansiossa `copilot/scripts/`.
+Write documentation, prompts, and user-facing messages in English. General playbooks should use the target repository's tools and conventions; keep technology-specific guidance in the skills or helpers that need it.
 
-Generoi plugin komennolla `node scripts/sync.mjs`. Tarkista tulos komennolla `node scripts/sync.mjs --check` ja toimita lähde sekä generoitu muutos yhdessä. Käytä `--update`-valitsinta vain, kun tarkoitus on vaihtaa `UPSTREAM`-versiota.
+`pstack/` is the generated, installable plugin. Edit skill, agent, and guide adaptations in `scripts/sync.mjs` and runtime helpers in `copilot/scripts/`. Run `node scripts/sync.mjs`, then `node scripts/sync.mjs --check`. Deliver the source changes and the generated package together. Use `--update` only when intentionally changing the `UPSTREAM` revision.
 
-Työpuun siivousta tai rinnakkaisia työpuita muuttaessasi aja [Windows-putken](../azure-pipelines.yml) regressiotestit. Älä kokeile siivousta käyttäjän työpuilla.
+After changing parallel worktrees or cleanup rules, run the regression tests listed in the [CI pipeline](../azure-pipelines.yml). Test cleanup only in disposable Git repositories, never on a user's worktrees.

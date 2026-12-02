@@ -19,7 +19,8 @@ suggested bucket. Never deletes anything.
 Usage: node worktree-audit.mjs [-b|--base <ref>] [repo-path]
   repo-path defaults to the current git repo.
   -b, --base <ref> sets the ref the MERGED column checks against.
-  Without it the base is origin/HEAD, then origin/main, then origin/master.`;
+  Without it the base is origin/HEAD, then origin/main, then origin/master.
+  PR = ? means the review host is unsupported or could not be queried; verify manually.`;
 
 const args = process.argv.slice(2);
 let base = "";
@@ -116,8 +117,19 @@ function formatSize(bytes) {
 }
 
 function loadPrs(repo) {
-  const remoteUrl = git(repo, "remote", "get-url", "origin").out;
-  const isAdo = /dev\.azure\.com|visualstudio\.com|\/_git\//i.test(remoteUrl);
+  const raw = git(repo, "config", "--get", "remote.origin.url").out;
+  if (!raw || /^[a-z]:[\\/]/i.test(raw)) return null;
+  let url;
+  try {
+    url = new URL(raw.includes("://") ? raw : raw.replace(/^(?:[^@/:\\]+@)?([^/:\\]+):/, "ssh://$1/"));
+  } catch {
+    return null;
+  }
+  if (!["https:", "http:", "ssh:", "git:"].includes(url.protocol)) return null;
+  const host = url.hostname.toLowerCase();
+  const isGitHub = ["github.com", "ssh.github.com", process.env.GH_HOST?.toLowerCase()].includes(host);
+  const isAdo = !isGitHub && (host === "dev.azure.com" || host === "ssh.dev.azure.com" || host.endsWith(".visualstudio.com") || /\/_git\//i.test(url.pathname));
+  if (!isGitHub && !isAdo) return null;
   const rankState = (state) => (state === "open" || state === "draft" ? 0 : state === "completed" || state === "merged" ? 1 : 2);
   const sortPrs = (prs) => prs.sort((a, b) => rankState(a.state) - rankState(b.state) || b.number - a.number);
 
@@ -140,13 +152,13 @@ function loadPrs(repo) {
           }),
         );
       } catch {
-        return [];
+        return null;
       }
     }
-    return [];
+    return null;
   }
 
-  const ghRes = run("gh", ["pr", "list", "--author", "@me", "--state", "all", "--limit", "1000", "--json", "number,state,headRefName"], { cwd: repo });
+  const ghRes = run("gh", ["pr", "list", "--state", "all", "--limit", "1000", "--json", "number,state,headRefName"], { cwd: repo });
   if (ghRes.ok && ghRes.out) {
     try {
       return sortPrs(
@@ -157,10 +169,10 @@ function loadPrs(repo) {
         })),
       );
     } catch {
-      return [];
+      return null;
     }
   }
-  return [];
+  return null;
 }
 
 function loadCopilotSessions() {
@@ -327,8 +339,8 @@ for (const wt of worktrees) {
     remote = remoteHead === head ? "pushed" : `ahead${git(wt, "rev-list", "--count", `origin/${branch}..HEAD`).out || "?"}`;
   }
 
-  const prMatch = branch ? prs.find((p) => p.head === branch) : undefined;
-  const pr = prMatch ? `#${prMatch.number}/${prMatch.state}` : "-";
+  const prMatch = branch ? prs?.find((p) => p.head === branch) : undefined;
+  const pr = prMatch ? `#${prMatch.number}/${prMatch.state}` : prs === null ? "?" : "-";
 
   const lastMs = lastChatTimestamp(sessions, wt);
   const last = lastMs > 0 ? new Date(lastMs).toISOString().slice(0, 10) : "-";
@@ -339,8 +351,8 @@ for (const wt of worktrees) {
   else if (pr.endsWith("/open") || pr.endsWith("/draft")) bucket = "hold-open-pr";
   else if (recent) bucket = "verify-recent-chat";
   else if (dirty.startsWith("scratch:")) bucket = "hold-untracked";
-  else if (dirty === "unknown") bucket = "review";
-  else if (merged === "YES" || pr !== "-") bucket = "safe";
+  else if (dirty === "unknown" || prs === null) bucket = "review";
+  else if (merged === "YES" || prMatch) bucket = "safe";
   else bucket = "review";
 
   rows.push({ sizeBytes, cols: [size, age, merged, dirty, remote, pr, last, bucket, wt] });
