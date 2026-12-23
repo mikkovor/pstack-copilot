@@ -23,6 +23,11 @@ jobs:
         with:
           fetch-depth: 0 # The version check compares pstack/ with origin/main.
 
+      # After a push to main, origin/main is the pushed commit, so the version check would compare that commit with itself.
+      - name: Point origin/main at the commit before the push
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.created
+        run: git fetch origin +${{ github.event.before }}:refs/remotes/origin/main
+
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -30,7 +35,7 @@ jobs:
       - name: Check generated plugin
         run: node scripts/sync.mjs --check
 
-      - name: Test the generator's wording checks and the shipped Git commands
+      - name: Test the generator's checks and the shipped Git commands
         run: node --test "scripts/*.test.mjs"
 
       - name: Verify cleanup classifications in isolated repositories
