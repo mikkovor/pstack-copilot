@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, posix, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -1806,7 +1806,8 @@ function write(tree) {
   if (executables.length > 0) git("-C", ROOT, "add", "--chmod=+x", "--", ...executables);
 }
 
-if (import.meta.main) {
+// The tests import this file, so run only when it is the script that Node was started with.
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const { tree, sha, skills } = render();
   if (process.argv.includes("--check")) {
     check(tree);

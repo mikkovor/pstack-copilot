@@ -50,7 +50,7 @@ node scripts/verify.mjs
 
 The generator normally uses the commit recorded in [`UPSTREAM`](UPSTREAM). Run `node scripts/sync.mjs --update` only to advance that pin. If it reports `FAIL edit`, an expected upstream passage changed; update the matching entry in `EDITS`. An `unadapted Cursor/POSIX token`, or an agent, tool, or model that Copilot doesn't have, means new upstream text needs an edit or a porting rule. Commit the source changes and the regenerated package together.
 
-The [CI pipeline](azure-pipelines.yml) checks that the package is up to date and tests the swarm and cleanup commands in temporary Git repositories on Windows, Linux, and macOS. Those checks do not require a Copilot account.
+[GitHub Actions](.github/workflows/checks.yml) runs the checks on Windows, Linux, and macOS for every push and for pull requests from forks. They confirm that the package is up to date and that the generator rejects known bad wording, and they try the swarm and cleanup commands in temporary Git repositories. A [weekly run](.github/workflows/copilot-cli.yml) installs the latest Copilot CLI and checks that every skill and agent loads. Neither needs a Copilot account. [`azure-pipelines.yml`](azure-pipelines.yml) runs the same checks as the push workflow in Azure Pipelines.
 
 ## License
 
