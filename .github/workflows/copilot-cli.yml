@@ -1,0 +1,28 @@
+name: Latest Copilot CLI
+
+# Copilot CLI 1.0.128 refused to load 56 of the 58 skills. This finds a change like that within a week.
+# It has its own file because GitHub turns off a scheduled workflow after 60 days without repository activity.
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  load:
+    name: Skills and agents load
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Install the latest Copilot CLI
+        run: npm install --global @github/copilot@latest && copilot --version
+
+      - name: Check that every skill and agent loads
+        run: node scripts/verify.mjs --ci

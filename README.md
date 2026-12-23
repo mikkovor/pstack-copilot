@@ -22,7 +22,7 @@ Use `/pstack:poteto-help` to find a skill, or browse the [guide](pstack/docs/gui
 
 ## What changed from Cursor
 
-The port translates Cursor tool calls, agent names, model settings, and file paths when it generates the plugin. Copilot reads the resulting skills and playbooks directly; there's no runtime adapter.
+The port translates Cursor tool calls, agent names, model settings, and file paths when it generates the plugin. Copilot reads the resulting skills and playbooks directly; there's no runtime adapter. pstack's two agents ask Copilot for your personal and repository instruction files, which custom agents don't get by default.
 
 The playbooks start with the repository's own instructions, build scripts, tests, and CI. They don't assume an application language, framework, database, operating system, or code host. A library change should be verified through its public API; a command-line change through its inputs, output, and exit status. A language-specific skill such as TypeScript best practices applies only when that language is in use.
 
@@ -48,9 +48,11 @@ node scripts/sync.mjs --check
 node scripts/verify.mjs
 ```
 
-The generator normally uses the commit recorded in [`UPSTREAM`](UPSTREAM). Run `node scripts/sync.mjs --update` only to advance that pin. If it reports `FAIL edit`, an expected upstream passage changed; update the matching entry in `EDITS`. An `unadapted Cursor/POSIX token` means a new term needs a porting rule. Commit the source changes and the regenerated package together.
+The generator normally uses the commit recorded in [`UPSTREAM`](UPSTREAM). Run `node scripts/sync.mjs --update` only to advance that pin. If it reports `FAIL edit`, an expected upstream passage changed; update the matching entry in `EDITS`. An `unadapted Cursor/POSIX token`, or an agent, tool, or model that Copilot doesn't have, means new upstream text needs an edit or a porting rule. Commit the source changes and the regenerated package together.
 
-The [CI pipeline](azure-pipelines.yml) checks that the package is up to date and tests the swarm and cleanup commands in temporary Git repositories on Windows, Linux, and macOS. Those checks do not require a Copilot account.
+The port has its own version number. It's set in [`.github/plugin/marketplace.json`](.github/plugin/marketplace.json), and `sync.mjs` copies it to `pstack/plugin.json`. Raise it in every release that changes `pstack/`, because Copilot's `/plugin` screen compares it with the installed version to show updates. `--check` fails if the two files differ, or if `pstack/` differs from `origin/main` without a higher version. The plugin's description names the upstream version that the port is based on.
+
+[GitHub Actions](.github/workflows/checks.yml) runs the checks on Windows, Linux, and macOS for every push and for pull requests from forks. They confirm that the package is up to date and that the generator rejects known bad wording, and they try the swarm and cleanup commands in temporary Git repositories. A [weekly run](.github/workflows/copilot-cli.yml) installs the latest Copilot CLI and checks that every skill and agent loads. Neither needs a Copilot account. [`azure-pipelines.yml`](azure-pipelines.yml) runs the same checks as the push workflow in Azure Pipelines.
 
 ## License
 

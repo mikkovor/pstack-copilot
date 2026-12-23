@@ -9,6 +9,7 @@
   "plugins": [
     {
       "name": "pstack",
+      "version": "1.0.0",
       "source": "./pstack",
       "description": "poteto's pstack skills and agents, ported to GitHub Copilot CLI."
     }

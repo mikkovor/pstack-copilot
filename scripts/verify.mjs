@@ -1,80 +1,57 @@
 #!/usr/bin/env node
 
-import { execFileSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
-import { existsSync, readdirSync, rmSync } from "node:fs";
-import { homedir } from "node:os";
+import { execFile, execFileSync } from "node:child_process";
+import { once } from "node:events";
+import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PLUGIN = join(ROOT, "pstack");
 const SKILLS = join(PLUGIN, "skills");
-const SESSION_STATE = join(process.env.COPILOT_HOME || join(homedir(), ".copilot"), "session-state");
 const CI_ONLY = process.argv.includes("--ci");
 
 function copilot(args, { pluginDir = true } = {}) {
   return JSON.parse(execFileSync("copilot", [...(pluginDir ? ["--plugin-dir", PLUGIN] : []), ...args, "--json"], { encoding: "utf8" }));
 }
 
-function disabledMcpFlags() {
+// Starts each agent against a local stand-in for the model, so the check needs no Copilot login and no AI credits.
+async function agentProblems(agents) {
+  const server = createServer((request, response) => {
+    const answer = { choices: [{ index: 0, delta: { role: "assistant", content: "ok" }, finish_reason: "stop" }] };
+    request.resume().on("end", () => {
+      response.writeHead(200, { "content-type": "text/event-stream" }).end(`data: ${JSON.stringify(answer)}\n\ndata: [DONE]\n\n`);
+    });
+  }).listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const home = mkdtempSync(join(tmpdir(), "pstack-verify-"));
+  const env = {
+    ...process.env,
+    COPILOT_HOME: home,
+    COPILOT_OFFLINE: "true",
+    COPILOT_PROVIDER_BASE_URL: `http://127.0.0.1:${server.address().port}/v1`,
+    COPILOT_MODEL: "stand-in",
+  };
+  const start = async (agent) => {
+    const run = promisify(execFile)("copilot", ["--plugin-dir", PLUGIN, "--no-custom-instructions", "--agent", agent, "-p", "ping"], { env });
+    run.child.stdin.end();
+    return run.then(() => undefined, (error) => `${error.stdout ?? ""}${error.stderr ?? ""}`.trim() || error.message);
+  };
   try {
-    const out = execFileSync("copilot", ["mcp", "list"], { encoding: "utf8", stdio: "pipe" });
-    return out
-      .split(/\r?\n/)
-      .map((line) => line.match(/^\s{2}([A-Za-z0-9_.-]+)\s+\(/)?.[1])
-      .filter(Boolean)
-      .flatMap((name) => ["--disable-mcp-server", name]);
-  } catch {
-    return [];
-  }
-}
-
-function runAgentProbe(agent, extraFlags) {
-  const sessionId = randomUUID();
-  try {
-    execFileSync(
-      "copilot",
-      [
-        "--plugin-dir",
-        PLUGIN,
-        "--disable-builtin-mcps",
-        "--no-custom-instructions",
-        "--sync-session=off",
-        "--session-id",
-        sessionId,
-        ...extraFlags,
-        "--agent",
-        agent,
-        "--model",
-        "__verify_probe__",
-        "-p",
-        "-",
-      ],
-      { encoding: "utf8", stdio: "pipe" },
-    );
-    return "";
-  } catch (error) {
-    return `${error.stdout ?? ""}${error.stderr ?? ""}`;
+    const problems = [];
+    if (!(await start("pstack:no-such-agent"))) problems.push("Copilot CLI started an agent that does not exist, so the agent check proves nothing");
+    for (const agent of agents) {
+      const error = await start(agent);
+      if (error) problems.push(`Copilot CLI cannot start ${agent}: ${error.slice(0, 200)}`);
+    }
+    return problems;
   } finally {
-    rmSync(join(SESSION_STATE, sessionId), { recursive: true, force: true });
+    server.close();
+    rmSync(home, { recursive: true, force: true, maxRetries: 5 });
   }
-}
-
-// Copilot CLI has no agent list command. Older builds printed `available: ...`
-// on an unknown --agent; newer builds print only `No such agent: <name>`, so we
-// verify the sentinel fails and each expected agent passes agent resolution
-// before hitting the bogus --model check (0 AI credits).
-function registeredAgents(expected) {
-  const mcpFlags = disabledMcpFlags();
-  const sentinel = runAgentProbe("pstack:no-such-agent", mcpFlags);
-  const listed = sentinel.match(/available: (.*)/)?.[1].trim().split(", ");
-  if (listed) return listed;
-  if (!sentinel.includes("No such agent: pstack:no-such-agent")) return [];
-  return expected.filter((agent) => {
-    const out = runAgentProbe(agent, mcpFlags);
-    return !out.includes("No such agent:") && /__verify_probe__|is not available/i.test(out);
-  });
 }
 
 function checkMjsSyntax(dir) {
@@ -156,14 +133,14 @@ if (!CI_ONLY) {
 const expected = readdirSync(join(PLUGIN, "com.github.copilot", "agents"))
   .filter((file) => file.endsWith(".agent.md"))
   .map((file) => `pstack:${file.replace(/\.agent\.md$/, "")}`);
-const agents = registeredAgents(expected);
-for (const agent of expected) if (!agents.includes(agent)) problems.push(`Copilot CLI has no agent ${agent}`);
+const agentFailures = await agentProblems(expected);
+problems.push(...agentFailures);
 
 problems.push(...checkMjsSyntax(PLUGIN));
 problems.push(...checkHelpers());
 
 console.log(`pstack ${plugin?.version ?? "plugin-dir"}: ${loaded.length} of ${wanted.length} skills load from ${PLUGIN}`);
-console.log(`agents: ${expected.filter((agent) => agents.includes(agent)).join(", ")}`);
+if (agentFailures.length === 0) console.log(`agents that start: ${expected.join(", ")}`);
 for (const entry of shadowed) console.log(`SHADOWED ${entry}`);
 for (const problem of problems) console.log(`FAIL ${problem}`);
 if (shadowed.length > 0) console.log("Another copy of these skills wins over the plugin. Remove it to use the plugin's copy.");

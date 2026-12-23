@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, posix, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -10,6 +10,7 @@ const CHECKOUT = join(ROOT, ".upstream");
 const SOURCE = join(CHECKOUT, "pstack");
 const OUT = join(ROOT, "pstack");
 const PIN = join(ROOT, "UPSTREAM");
+const MARKETPLACE = ".github/plugin/marketplace.json";
 const REMOTE = "https://github.com/cursor/plugins";
 const AGENTS = "com.github.copilot/agents";
 const COMMAND = "node scripts/sync.mjs";
@@ -35,6 +36,8 @@ const AGENT_KEYS = new Map([
   ["model", "cursor-only"],
   ["is_background", "cursor-only"],
 ]);
+// Without this, a custom agent runs without the user's instruction files, and so without their role-to-model list.
+const AGENT_INSTRUCTIONS = "include-custom-instructions: true";
 const SKILL_DROP_KEYS = new Set(["icon", "color", "paths"]);
 
 const POTETO_MODE = "skills/poteto-mode/SKILL.md";
@@ -51,6 +54,7 @@ const FEATURE = "skills/poteto-mode/playbooks/feature.md";
 const REFACTORING = "skills/poteto-mode/playbooks/refactoring.md";
 const PERF_ISSUE = "skills/poteto-mode/playbooks/perf-issue.md";
 const HILLCLIMB = "skills/poteto-mode/playbooks/hillclimb.md";
+const PROTOTYPE = "skills/poteto-mode/playbooks/prototype.md";
 const VISUAL_PARITY = "skills/poteto-mode/playbooks/visual-parity.md";
 const RUNTIME_FORENSICS = "skills/poteto-mode/playbooks/runtime-forensics.md";
 const TRACE_FORENSICS = "skills/poteto-mode/playbooks/trace-forensics.md";
@@ -144,7 +148,7 @@ You own every subagent's work. Review the diff and write your own summary. A sec
 
 **Use \`agent_type: "pstack:poteto-agent"\` for any subagent you spawn directly inside a playbook step.** The chat that receives \`/pstack:poteto-mode\` runs the playbook itself. Routed workflow skills ([interrogate](../interrogate/SKILL.md), [swarm](../swarm/SKILL.md)) set their own \`agent_type\`. Respect it.
 
-**Defaults for every \`task\` call.** \`mode: "background"\`, file pointers not inlined context, and explicit \`model\` + \`reasoning_effort\` per role. \`~/.copilot/instructions/pstack-models.instructions.md\` (written by [setup-pstack](../setup-pstack/SKILL.md)) loads into every new session; its per-role lines override the defaults below and the role models in routed skills. A role with no line keeps its default. A line of \`inherit-parent\` or \`auto\` omits \`model\` and \`reasoning_effort\` on \`task\` so your \`/subagents\` settings (\`subagents.agents\` in \`~/.copilot/settings.json\`) or parent session model applies. Read-only search/read briefs can use \`agent_type: "explore"\`; read-only briefs that need MCP servers use \`agent_type: "general-purpose"\` with \`"do not edit files"\` in the brief and a \`git status\` check afterward. Each code playbook reads its own line (\`feature, refactoring\`, \`bug-fix\`, \`perf-issue\`, or \`hillclimb\`), prose and judgment read \`judgment and prose\`, and trivial mechanical edits read \`swarm workers\`.
+**Defaults for every \`task\` call.** \`mode: "background"\`, file pointers not inlined context, and explicit \`model\` + \`reasoning_effort\` per role. \`~/.copilot/instructions/pstack-models.instructions.md\` (written by [setup-pstack](../setup-pstack/SKILL.md)) loads into every new session; its per-role lines override the defaults below and the role models in routed skills. A role with no line keeps its default. A line of \`inherit-parent\` or \`auto\` omits \`model\` and \`reasoning_effort\` on \`task\` so your \`/subagents\` settings (\`subagents.agents\` in \`~/.copilot/settings.json\`) or parent session model applies. Read-only search/read briefs can use \`agent_type: "explore"\`, which gets none of the user's instruction files, so put any rule it must follow in the brief; read-only briefs that need MCP servers use \`agent_type: "general-purpose"\` with \`"do not edit files"\` in the brief and a \`git status\` check afterward. Each code playbook reads its own line (\`feature, refactoring\`, \`bug-fix\`, \`perf-issue\`, or \`hillclimb\`), prose and judgment read \`judgment and prose\`, and trivial mechanical edits read \`swarm workers\`.
 
 - Code, prose, and judgment: \`model: "claude-opus-5.5"\`, \`reasoning_effort: "xhigh"\`.
 - Trivial mechanical edits: \`model: "claude-opus-5.5"\`, \`reasoning_effort: "high"\`.
@@ -249,7 +253,7 @@ The default role-to-model mapping is shown in step 5 below. If \`~/.copilot/inst
 
 **(b) Apply it.** Build the working table from the skill defaults (using the newest \`gpt-*\` model for the third panel seat, e.g. \`gpt-6.2-sol high\`), and on a re-run keep any role the user customized by model family, list, or alias (\`inherit-parent\`, \`auto\`). Each role has a target effort moved by the budget: \`large\` keeps the default's effort, \`medium\` lowers it one step, and \`small\` lowers it two steps on \`xhigh > high > medium > low\` (clamped at \`low\`, never above \`xhigh\`). Update the effort token (last token) of every real \`<model> <effort>\` entry to the target effort, or the highest effort supported by that model at or below target. \`inherit-parent\` and \`auto\` do not change.
 
-**(c) Show the roles and confirm.** Show every role with its \`<model> <effort>\`, marking any model unavailable in the \`task\` schema as needing a choice. Ask via \`ask_user\` whether to accept as-is or change specific roles, offering detected models at \`xhigh\` or below plus \`inherit-parent\` and \`auto\`. For panel roles (\`arena runners\`, \`interrogate reviewers\`), one subagent runs per comma-separated entry. \`arena cross-judge pool\` is an ordered fallback list; Arena runs one judge from a vendor different from the parent session's model (and skips \`inherit-parent\`/\`auto\`). \`swarm workers\` is the default model for every worker unless a race assigns one per arm.
+**(c) Show the roles and confirm.** Show every role with its \`<model> <effort>\`, marking any model unavailable in the \`task\` schema as needing a choice. Where a role's model differs from its step 5 default, show that default beside it, because the line may pin an old default rather than the user's choice. Ask via \`ask_user\` whether to accept as-is or change specific roles, offering detected models at \`xhigh\` or below plus \`inherit-parent\` and \`auto\`. For panel roles (\`arena runners\`, \`interrogate reviewers\`), one subagent runs per comma-separated entry. \`arena cross-judge pool\` is an ordered fallback list; Arena runs one judge from a vendor different from the parent session's model (and skips \`inherit-parent\`/\`auto\`). \`swarm workers\` is the default model for every worker unless a race assigns one per arm.
 
 ### 4. Validate
 
@@ -332,7 +336,7 @@ disable-model-invocation: true`,
     path: "skills/arena/SKILL.md",
     find: "After all Phase B candidates complete, spawn one readonly judge from the `arena cross-judge pool` line in `~/.cursor/rules/pstack-models.mdc`, by default `claude-opus-5-5-high-fast`, `gemini-4-neon-xhigh`. The judge is never from the parent's vendor, and Fable counts as Claude for that check, so use the first entry from another vendor. An `auto` or `inherit-parent` entry is the parent model. If you do not know the parent's model, use the first real slug and say that the vendor check did not run. If the Task tool rejects a slug, use the nearest valid slug of the same family, then the next such entry, or skip the judge, and say so.",
     replace:
-      "After all Phase B candidates complete, spawn one read-only judge (`agent_type: \"explore\"`, or `\"general-purpose\"` with \"do not edit files\") from the `arena cross-judge pool` line in `~/.copilot/instructions/pstack-models.instructions.md`, by default `claude-opus-5.5 high`, `gemini-4-neon xhigh`. The judge is never from the parent's vendor, so use the first entry from another vendor (skipping `auto`/`inherit-parent`). If you do not know the parent's model, use the first real entry and say that the vendor check did not run. If `task` rejects an entry, fall back to the nearest valid option of the same family, then the next pool entry, or skip the judge, and say so.",
+      "After all Phase B candidates complete, spawn one read-only judge (`agent_type: \"general-purpose\"`, with \"do not edit files\" in the brief) from the `arena cross-judge pool` line in `~/.copilot/instructions/pstack-models.instructions.md`, by default `claude-opus-5.5 high`, `gemini-4-neon xhigh`. The judge is never from the parent's vendor, so use the first entry from another vendor (skipping `auto`/`inherit-parent`). If you do not know the parent's model, use the first real entry and say that the vendor check did not run. If `task` rejects an entry, fall back to the nearest valid option of the same family, then the next pool entry, or skip the judge, and say so.",
   },
   {
     path: "skills/swarm/SKILL.md",
@@ -356,7 +360,17 @@ Spawn all N workers in one message with \`agent_type: "general-purpose"\`, \`mod
       "Run Phase A steps 3 and 4 and Phase B of the **arena** skill, with four changes. Read the `interrogate reviewers` line in place of `arena runners`. Copy the scope's uncommitted changes into each worktree. Spawn each adversary with `agent_type: \"general-purpose\"`. In place of the arena task and rationale, give each adversary the scope, the intent, and this brief:",
   },
 
-  // recall, automate-me, reflect, ketchup, teach, show-me-your-work
+  // how, recall, automate-me, reflect, ketchup, teach, show-me-your-work
+  {
+    path: "skills/how/SKILL.md",
+    find: "Spawn one Task subagent with `subagent_type: generalPurpose` and `readonly: true` that explores and explains in one pass. Give it the user's question and this brief:",
+    replace: "Spawn one `task` subagent with `agent_type: \"general-purpose\"` that explores and explains in one pass. (`explore` doesn't fit, because it is told to skip long explanations.) Give it the user's question, \"do not edit files\", and this brief:",
+  },
+  {
+    path: "skills/recall/SKILL.md",
+    find: "Spawn one investigator subagent per source, in agent mode because readonly strips MCP access, and ask each",
+    replace: "Spawn one investigator subagent per source with `agent_type: \"general-purpose\"`, because `explore` can't reach most MCP servers, and ask each",
+  },
   {
     path: "skills/recall/SKILL.md",
     find: "Transcripts live at `~/.cursor/projects/<slug>/agent-transcripts/<uuid>/<uuid>.jsonl`, where `<slug>` is the workspace path with the leading slash dropped and each \"/\" turned into \"-\" (so `/Users/you/proj` becomes `Users-you-proj`). Every line is one chat message.",
@@ -456,17 +470,22 @@ Apply the **unslop** skill to every line.`,
   {
     path: "skills/ketchup/SKILL.md",
     find: "A visual is a picture: a screenshot, a video, a Mermaid diagram, a chart or diagram from `/visualize`, or a generated image.",
-    replace: "A visual is a Mermaid diagram, or a screenshot, chart, or SVG/HTML file saved to disk (Copilot CLI runs in a terminal and cannot render inline images or videos).",
+    replace: "A visual is a Mermaid diagram in your reply, or a screenshot, video, chart, or SVG/HTML file saved to disk.",
+  },
+  {
+    path: "skills/ketchup/SKILL.md",
+    find: "Embed inline the screenshots and videos the work produced, then any diagram that explains a change.",
+    replace: "Link the screenshots and videos the work produced, then draw any diagram that explains a change.",
   },
   {
     path: "skills/ketchup/SKILL.md",
     find: "Embed screenshots and videos inline when the change is visible, not only as links. If a visible change has none, mark its summary line \"No screenshot yet,\" and say there what changed on screen. Draw diagrams and charts from facts you have: a Mermaid diagram for how things connect and a `/visualize` chart for numbers. Never invent a number, and never draw or generate a picture of a screen you did not capture. Link only artifacts that exist.",
-    replace: "Include Mermaid diagrams inline in your reply and link screenshots or saved charts/HTML files by disk path when the change is visible. If a visible change has no captured artifact yet, mark its summary line \"No screenshot yet,\" and say there what changed on screen. Draw diagrams from facts you have and never invent a number or fake a capture. Link only artifacts that exist.",
+    replace: "Copilot CLI prints a Mermaid block as its source, so keep each diagram small enough to read that way. Link each file as `[short name](full path)`, because the CLI shows Markdown image syntax as plain text. Some terminals, such as Ghostty, kitty, and WezTerm, can show a PNG, JPEG, GIF, or WebP file that you open with `view`. Do that for a picture the user has to see, and tell them to expand that tool call. If a visible change has no captured artifact yet, mark its summary line \"No screenshot yet,\" and say there what changed on screen. Draw diagrams from facts you have and never invent a number or fake a capture. Link only artifacts that exist.",
   },
   {
     path: "skills/teach/SKILL.md",
     find: "When the idea is spatial, like layout, overlap, scroll position, or a before and after, reach for the image-generation tool and draw it marker-on-whiteboard style with a few short labels, since image models garble long text. Generate that picture, don't settle for describing it in words. The build-up rule holds for generated images too. A single simple point needs no figure.",
-    replace: "When the idea is spatial, like layout, overlap, scroll position, or before and after, draw a clean ASCII diagram, Mermaid flowchart, or write a small SVG file to disk and share its path (Copilot CLI runs in a terminal and cannot render inline images). The build-up rule holds for diagrams too. A single simple point needs no figure.",
+    replace: "When the idea is spatial, like layout, overlap, scroll position, or before and after, draw a clean ASCII diagram or a Mermaid flowchart in the reply, or save a small SVG or PNG file and link it. Copilot CLI prints a Mermaid block as its source, and some terminals can show a PNG that you open with `view`. The build-up rule holds for diagrams too. A single simple point needs no figure.",
   },
   {
     path: "skills/show-me-your-work/SKILL.md",
@@ -608,7 +627,9 @@ node --disable-warning=ExperimentalWarning <skill dir>/scripts/statechart.ts FIL
   {
     path: BABYSIT,
     find: "- Use `gh` by default, or `origin pr` when Origin's CLI resolves the repository. Never require Graphite (`gt`). On GitHub, status comes from the mode's watcher at `scripts/watch-pr/watch-pr`. In `check` mode pass `--status-only`. The watcher covers GitHub only. On Origin, use `origin pr view <pr> --checks` and `origin pr checks <pr> --watch`.",
-    replace: "- Identify the review host from the branch's remote. Use its configured CLI, API, or project integration to read review threads and CI. If no integration is available, report which status you could not verify; do not infer it from local Git state.",
+    replace: `- Identify the review host from the branch's remote. Use its configured CLI, API, or project integration to read conflicts, review threads, and CI. If no integration is available, report which status you could not verify; do not infer it from local Git state.
+- Wait with a background command, not by polling. In \`drive\` mode, while checks are pending, start a background shell command that exits when they finish, then end your turn. Copilot wakes you when it exits. On GitHub that is \`gh pr checks <pr> --watch --interval 60\`, which exits nonzero if a check failed. Discard its output, because it reprints every check at each refresh. Elsewhere, use the host CLI's watch command, or a loop that reads the status once a minute and exits when no check is pending. After a push, let the new checks register first, because \`gh\` exits at once when it finds none. Set a time limit, so a hung check still wakes you. On waking, read conflicts, threads, and CI again, because comments can arrive while checks run.
+- Copilot has its own loops for this job, \`/pr auto\` in the CLI and agent merge in the app. They also resolve conflicts, they skip this playbook's triage, and agent merge can merge when the user has turned that on. Suggest one only when the user wants that, and never start your own watch on a PR that one of them is driving.`,
   },
   {
     path: BABYSIT,
@@ -620,6 +641,16 @@ node --disable-warning=ExperimentalWarning <skill dir>/scripts/statechart.ts FIL
     find: "# Bugbot triage\n\nUse this reference when the Babysit playbook (`../playbooks/babysit.md`) handles Bugbot or review-automation comments. The goal is not to ignore Bugbot by default. The goal is to stop treating every comment as a required code change.\n\n## Decision rubric\n\nClassify each Bugbot thread before acting:",
     replace: "# Automated review comment triage\n\nUse this reference when the Babysit playbook (`../playbooks/babysit.md`) handles Copilot Code Review or other review-automation comments. The goal is not to ignore automated reviews by default. The goal is to stop treating every comment as a required code change.\n\n## Decision rubric\n\nClassify each review-bot thread before acting:",
   },
+  ...[
+    ["and the Bugbot comment is only restating", "and the review-bot comment is only restating"],
+    ["stack-local usage Bugbot cannot see", "stack-local usage the review bot cannot see"],
+    ["Skip when: Bugbot flags", "Skip when: The review bot flags"],
+    ["or a later Bugbot reply explicitly", "or a later review-bot reply explicitly"],
+    ["Bugbot's logic-bug findings", "a review bot's logic-bug findings"],
+    ["six Bugbot passes", "six review-bot passes"],
+    ["and Bugbot claims", "and a review bot claims"],
+    ["eight Bugbot passes", "eight review-bot passes"],
+  ].map(([find, replace]) => ({ path: BUGBOT_TRIAGE, find, replace })),
   {
     path: "docs/guide/07-overnight.md",
     find: "It's a checkable finish condition, an isolated worktree or cloud agent, and a decision log you audit in the morning.",
@@ -638,7 +669,7 @@ node --disable-warning=ExperimentalWarning <skill dir>/scripts/statechart.ts FIL
   {
     path: SHIPPING,
     find: "5. **Leave the stack alone while it lands.** Step 4's move of the next PR is the only change to a branch or base, because a merge lands whatever its branch and base hold at that moment, verdict or not. On GitHub, watch the run with `scripts/watch-pr/watch-pr --queued-stack` under `/loop` until it reports `COMPLETE` at the ceiling. Pass the run's PR numbers, bottom-to-top, in `--stack-prs`, and pass the same list each time you restart the watcher. On Origin, re-read the current PR with `origin pr view <pr> --checks` each time `origin pr checks <pr> --watch` returns, until the ceiling reads merged. A base that moves to trunk when its parent merges is expected, not damage to repair. If a merge stalls, find out why before you change anything.",
-    replace: "5. **Leave the stack alone while it lands.** Step 4's move of the next PR is the only change to a branch or base. Poll the host's review and CI status using `/every` or `manage_schedule` until the ceiling reads merged. If a merge stalls, find out why before changing anything.",
+    replace: "5. **Leave the stack alone while it lands.** Step 4's move of the next PR is the only change to a branch or base. Wait for each PR with a background command that exits when the PR merges or a check fails, as `playbooks/babysit.md` does for checks. Read the PR again when you wake, and go on until the ceiling reads merged. If a merge stalls, find out why before changing anything.",
   },
   {
     path: OPENING_A_PR,
@@ -657,6 +688,16 @@ node --disable-warning=ExperimentalWarning <skill dir>/scripts/statechart.ts FIL
   },
   {
     path: AUTOPILOT_FULL,
+    find: "Assume the VM dies. Soon after starting, push and start a decision trail in the root agent's store (path in the system prompt) per",
+    replace: "Assume the agent dies mid-task. Soon after starting, push and start a decision trail in the root agent's session folder (its `files/` directory, whose path the root puts in every kickoff) per",
+  },
+  {
+    path: AUTOPILOT_FULL,
+    find: "a stuck-after runtime from past runs of its kind in that store, so the root can probe it",
+    replace: "a stuck-after runtime from past runs of its kind in that folder, so the root can probe it",
+  },
+  {
+    path: AUTOPILOT_FULL,
     find: "The code is ready only after the slop-strip (the `deslop` skill from the `cursor-team-kit` plugin (`/deslop`)) and the `/no-comments` pass, so the full swarm runs on finished code.",
     replace: "The code is ready only after a branch-diff slop strip and the `/pstack:no-comments` pass, so the full swarm runs on finished code.",
   },
@@ -668,7 +709,7 @@ node --disable-warning=ExperimentalWarning <skill dir>/scripts/statechart.ts FIL
   {
     path: AUTOPILOT_FULL,
     find: "On the operator's go, arm `/loop 1h` to audit until no delegated work is left, because long runs drift and agents stall silently.",
-    replace: "On the operator's go, arm `/every 1h` (or `manage_schedule`) to audit until no delegated work is left, because long runs drift and agents stall silently.",
+    replace: "On the operator's go, audit every hour until no delegated work is left, because long runs drift and agents stall silently. Step 2 of `playbooks/autonomous-run.md` says how to time the ticks.",
   },
   {
     path: AUTOPILOT_FULL,
@@ -677,8 +718,18 @@ node --disable-warning=ExperimentalWarning <skill dir>/scripts/statechart.ts FIL
   },
   {
     path: AUTONOMOUS_RUN,
-    find: "2. Pick the wake mechanism using Cursor's `/loop` command (a built-in, not a pstack skill).",
-    replace: "2. Pick the wake mechanism using Copilot CLI's `/every` command (for user-initiated recurring checks) or the `manage_schedule` tool (for in-session self-paced re-arming while the session stays open).",
+    find: "1. State the exit condition as a checkable predicate before the first iteration (tests green, repro fixed, all N PRs merged, pixel-diff zero).",
+    replace: "1. State the exit condition as a checkable predicate before the first iteration (tests green, repro fixed, all N PRs merged, pixel-diff zero). If the user is leaving and the session isn't in autopilot mode, tell them before any long work to send `/autopilot on`, choose permissions, and then send `/autopilot` with this exit condition. Otherwise the run stops at the first approval prompt or when you end your turn.",
+  },
+  {
+    path: "skills/figure-it-out/SKILL.md",
+    find: "but a multi-hour run earns one checkpoint.",
+    replace: "but a multi-hour run earns one checkpoint. When the user is stepping away, also follow steps 1 and 2 of the [Autonomous run playbook](../poteto-mode/playbooks/autonomous-run.md). They cover what keeps the session running and how to wait.",
+  },
+  {
+    path: AUTONOMOUS_RUN,
+    find: "2. Pick the wake mechanism using Cursor's `/loop` command (a built-in, not a pstack skill). An event to watch (CI, a merge, a ref advancing) gets a watcher subagent that wakes you on the event, with a long time-based heartbeat as fallback. No event gets a fixed-interval heartbeat sized to when the result is worth re-checking. Pick each subagent's reasoning level for the job, per the Subagents section.",
+    replace: "2. Keep the loop going yourself. While an iteration can run, run it, and don't schedule a prompt to continue your own work. Wait only for something outside the session. For an event (CI, a merge, a ref advancing), start a background shell command that exits when it happens, with a time limit, and end your turn. Copilot wakes you when the command exits. When only time decides, use the scheduling tool you have, such as `manage_schedule`, at an interval sized to when the result is worth re-checking, and stop the schedule once the predicate is met. Without one, start a background command that sleeps until the next check. If a tool request is denied, don't retry it. Take another permitted route, or log what it blocked and go on with other work.",
   },
   {
     path: BUG_FIX,
@@ -688,7 +739,7 @@ node --disable-warning=ExperimentalWarning <skill dir>/scripts/statechart.ts FIL
   {
     path: BUG_FIX,
     find: "Drive a long or stubborn hunt with Cursor's `/loop` command.",
-    replace: "Drive a long or stubborn hunt with `/every` or `manage_schedule`.",
+    replace: "Drive a long or stubborn hunt per `playbooks/autonomous-run.md`, with a confirmed mechanism as the exit condition.",
   },
   {
     path: REFACTORING,
@@ -738,7 +789,12 @@ node --disable-warning=ExperimentalWarning <skill dir>/scripts/statechart.ts FIL
   {
     path: EVAL_PB,
     find: "Read each candidate's local transcript under the active workspace's `agent-transcripts/` directory (the system prompt names this path). Do not glob across `~/.cursor/projects/*/`. That crosses workspace boundaries and reads private chats from unrelated projects.",
-    replace: "Read each candidate's subagent transcript (`events.jsonl` under `~/.copilot/session-state/<session-id>/`, or inspect `session_store_sql` scoped to this workspace).",
+    replace: "Read each candidate's events in your own session's `events.jsonl` (the session folder is named in the system prompt). Every event a subagent produced carries its `agentId`.",
+  },
+  {
+    path: PROTOTYPE,
+    find: "screenshot each variant via the control skill and drive the interaction.",
+    replace: "drive the interaction and screenshot each variant with the project's UI driver, or a browser tool when it has none.",
   },
   {
     path: AUTHORING_SKILL,
@@ -799,7 +855,7 @@ If cost is the worry, say where the tokens go and how to spend fewer. pstack spe
 
 \`/pstack:poteto-mode\` matches the task to a playbook, copies the playbook's steps into the \`todos\` table via \`sql\`, and opens other skills as the steps need them. A good prompt states the goal and how to tell it's done. It doesn't list skills, because a hand-written sequence tends to drop or reorder steps the playbook would keep. Read [\`references/prompting.md\`](references/prompting.md) before you help word one. [Guide page 2](../../docs/guide/02-poteto-mode.md) has examples.
 
-Copilot CLI has no persistent Custom Modes, so invoke \`/pstack:poteto-mode\` at the start of each new task. Mid-chat, "new task" makes it match a fresh playbook. To start a delegate yourself, use \`agent_type: "pstack:poteto-agent"\` and include the absolute path to this copy of [poteto-mode](../poteto-mode/SKILL.md) in the brief.`,
+A skill attaches to the prompt that names it, so start each new task with \`/pstack:poteto-mode\`. A custom agent picked with \`/agent\` or \`copilot --agent\` does stay on for the whole session, but pstack has none for the main chat, because \`pstack:poteto-agent\` is written for delegates. Mid-chat, "new task" makes the skill match a fresh playbook. To start a delegate yourself, use \`agent_type: "pstack:poteto-agent"\` and include the absolute path to this copy of [poteto-mode](../poteto-mode/SKILL.md) in the brief.`,
   },
   {
     path: "skills/poteto-help/SKILL.md",
@@ -826,7 +882,8 @@ Copilot CLI has no persistent Custom Modes, so invoke \`/pstack:poteto-mode\` at
     replace: `Copilot CLI mappings used by pstack:
 
 - Review the branch diff directly. Verify behavior through the repo's own UI driver, CLI, service client, or library tests, whichever exercises the change.
-- Recurring checks use Copilot CLI's \`/every\` command or the \`manage_schedule\` tool; new skills are authored directly in \`.github/skills/<name>/SKILL.md\`.
+- Unattended work runs in Copilot's autopilot mode, with permissions chosen up front. [Guide page 7](../../docs/guide/07-overnight.md) has the steps. \`/every\` is only for a recurring check on something outside the session.
+- New skills are authored directly in \`.github/skills/<name>/SKILL.md\`.
 - pstack has no \`/orchestrate\` skill. If the slash menu shows \`/orchestrate\`, another plugin provides it.`,
   },
   {
@@ -851,7 +908,23 @@ Copilot CLI has no persistent Custom Modes, so invoke \`/pstack:poteto-mode\` at
 | An overnight run moved but finished nothing | \`/loop\` needs a check that can pass or fail, not a duration. See [guide page 7](../../docs/guide/07-overnight.md). |`,
     replace: `| A skill didn't load on its own | Only \`setup-pstack\` and \`typescript-best-practices\` auto-load. The others load when you type \`/pstack:<skill>\` or when \`/pstack:poteto-mode\` reads them. |
 | Parallel agents overwrote each other | Give each editing or building worker its own local \`git worktree add\` checkout (with isolated ports and test DBs). |
-| An overnight run moved but finished nothing | \`/every\` and \`manage_schedule\` need a check that can pass or fail, not a duration. See [guide page 7](../../docs/guide/07-overnight.md). |`,
+| An overnight run stopped early | Without an objective, autopilot stops after five automatic continuations. It also denies each tool request that it would otherwise ask about. Follow the three steps on [guide page 7](../../docs/guide/07-overnight.md). |
+| An overnight run moved but finished nothing | The finish condition has to be a check that can pass or fail, not a duration. See [guide page 7](../../docs/guide/07-overnight.md). |`,
+  },
+  {
+    path: "skills/poteto-help/SKILL.md",
+    find: '"autopilot, don\'t merge" runs Autopilot-stack.',
+    replace: '"autopilot, don\'t merge" runs Autopilot-stack. Both are pstack playbooks. Copilot\'s autopilot mode is separate, and they need it while the user is away.',
+  },
+  {
+    path: "skills/poteto-help/references/prompting.md",
+    find: "- Write done as checks every iteration can run, and give `/loop` that predicate.",
+    replace: "- Turn on autopilot and choose permissions first, with `/autopilot on`. In autopilot, Copilot denies what it would otherwise ask about.\n- Write done as checks every iteration can run, and give `/autopilot` that predicate after the prompt.",
+  },
+  {
+    path: "skills/poteto-help/references/recipes.md",
+    find: "- `/poteto-mode im going to bed. <goal> in a fresh worktree off <base>. done means <checks>. keep a decision log. don't ask me before committing. /loop until done. if you're truly stuck after a few hours, stop and write up why.`",
+    replace: "- An overnight run takes three steps, which [guide page 7](../../../docs/guide/07-overnight.md) explains. First `/autopilot on`, and choose what the run may do without asking. Then `/poteto-mode im going to bed. <goal> in a fresh worktree off <base>. done means <checks>. keep a decision log. don't ask me before committing. if you're truly stuck after a few hours, stop and write up why.` Then `/autopilot finish the run above. done means <checks>.`",
   },
 
   // README.md & docs/guide/
@@ -932,9 +1005,9 @@ Copilot CLI prefixes plugin skills and agents as \`/pstack:<skill>\` and \`pstac
     find: `to keep [\`/poteto-mode\`](./skills/poteto-mode/SKILL.md) on across turns, pick it from the \`/\` menu and press option+enter (mac) or alt+enter (windows) instead of enter. that makes it a [custom mode](https://cursor.com/docs/skills#using-a-skill-as-a-custom-mode), which cursor offers in the agents window and the cli. it stays in context every turn until you exit the mode. plain enter attaches it to one message only.
 
 [\`/poteto-mode\`](./skills/poteto-mode/SKILL.md) works extremely well with cursor's \`/loop\` command. you can make cursor work for many hours without sacrificing rigor.`,
-    replace: `Copilot CLI has no persistent custom modes, so start each new task with \`/pstack:poteto-mode\`.
+    replace: `a skill attaches to the prompt that names it, so start each new task with \`/pstack:poteto-mode\`. copilot can keep a custom agent on for a whole session (\`/agent\` or \`copilot --agent\`), but pstack doesn't have one for the main chat. \`pstack:poteto-agent\` is written for delegates.
 
-[\`/pstack:poteto-mode\`](./skills/poteto-mode/SKILL.md) pairs well with Copilot CLI's \`/every\` command and \`manage_schedule\` tool for long-running checks.`,
+to leave it running while you're away, use it with copilot's autopilot mode. the [overnight page](./docs/guide/07-overnight.md) has the three steps and the permission choice.`,
   },
   {
     path: "README.md",
@@ -964,6 +1037,11 @@ cursor already has a great plan mode which works great with pstack. but personal
     replace: `## why are there no planning skills?
 
 Copilot CLI already has a built-in plan mode which works great with pstack. personally, i don't believe in planning: the best spec is code. if you do want to make a plan, [\`/pstack:poteto-mode\`](./skills/poteto-mode/SKILL.md) covers it, but it's not a default.`,
+  },
+  {
+    path: "README.md",
+    find: "when a default changes, a rule written before the change still pins the old default until you run `/setup-pstack` again. that run replaces the old defaults it recognizes and keeps any other role whose model differs from the default. to drop a pin it does not recognize, delete that role's line or the file first.",
+    replace: "when a default changes, a rule written before the change still pins the old one, and `/setup-pstack` can't tell it from a model you chose. so a rerun keeps the line, shows you the current default beside it, and lets you switch. you can also delete that role's line.",
   },
   {
     path: "README.md",
@@ -1009,8 +1087,13 @@ Copilot CLI prefixes plugin skills as \`/pstack:<skill>\` (and \`/<skill>\` when
   },
   {
     path: "docs/guide/01-setup.md",
+    find: "When a default changes, a rule written before the change still pins the old default until you run `/setup-pstack` again. That run replaces the old defaults it recognizes, tells you which, and keeps your other choices. To drop a pin it does not recognize, delete that role's line or the file first.",
+    replace: "When a default changes, a rule written before the change still pins the old one, and `/setup-pstack` can't tell it from a model you chose. So a rerun keeps the line, shows you the current default beside it, and lets you switch. You can also delete that role's line.",
+  },
+  {
+    path: "docs/guide/01-setup.md",
     find: "From here you can type normal follow-ups. To keep `/poteto-mode` on for the whole chat, pick it from the `/` menu with Option+Enter (Mac) or Alt+Enter (Windows) instead of Enter. That makes it a [Custom Mode](https://cursor.com/docs/skills#using-a-skill-as-a-custom-mode), which stays in context on every turn until you exit it. Custom Modes are available in the Agents Window and the CLI. Plain Enter attaches the skill to one message, and it fades as the chat moves on.",
-    replace: "From here you can type normal follow-ups. Copilot CLI attaches skills per invocation rather than as persistent Custom Modes, so invoke `/pstack:poteto-mode` at the start of each new task.",
+    replace: "From here you can type normal follow-ups. A skill attaches to the prompt that names it, so start each new task with `/pstack:poteto-mode`. Copilot can keep a custom agent on for a whole session, with `/agent` or `copilot --agent`, but pstack doesn't have one for the main chat. Its `pstack:poteto-agent` is written for delegates.",
   },
   {
     path: "docs/guide/02-poteto-mode.md",
@@ -1025,6 +1108,21 @@ If you run several agents against one repository on one computer, they will figh
     replace: `## Give parallel work its own worktree
 
 If you run several agents against one repository on one computer, they will fight over the working tree, ports, build outputs, and local databases. Give each editing or building worker its own local \`git worktree add\` checkout with separate port and DB settings, and keep concurrent heavy builds capped at 2-3.`,
+  },
+  {
+    path: "docs/guide/README.md",
+    find: "Trust before loops, an overnight contract, a decision log you can audit, and Projects and automations that scale past one agent.",
+    replace: "Trust before loops, an overnight contract with the right permissions, a decision log you can audit, and queues and parallel sessions that scale past one task.",
+  },
+  {
+    path: "docs/guide/02-poteto-mode.md",
+    find: "[Run work while you sleep](./07-overnight.md) covers the full overnight contract.",
+    replace: "The prompt alone doesn't keep Copilot going or approve its tool calls. [Run work while you sleep](./07-overnight.md) covers both, along with the rest of the overnight contract.",
+  },
+  {
+    path: "docs/guide/02-poteto-mode.md",
+    find: "When the work has to stay local, ask for a worktree up front:",
+    replace: "Ask for a worktree up front:",
   },
   {
     path: "docs/guide/05-build-and-clean.md",
@@ -1048,18 +1146,113 @@ If you run several agents against one repository on one computer, they will figh
   },
   {
     path: "docs/guide/06-verify-and-ship.md",
+    find: "Babysit stops at merge-ready. It never merges, even with everything green, because merging is a different decision.",
+    replace: `While checks run, the agent waits on a background command and wakes when they finish, so keep the session open.
+
+Babysit stops at merge-ready. It never merges, even with everything green, because merging is a different decision.
+
+Copilot has loops of its own for this: \`/pr auto\` in the CLI and agent merge in the app. They need no playbook, but they also resolve conflicts for you, and agent merge can merge if you turn that on. Let either Copilot's loop or Babysit drive a PR, not both.`,
+  },
+  {
+    path: "docs/guide/06-verify-and-ship.md",
     find: "Then Shipping lands only the contiguous verified run from the bottom, one PR at a time through GitHub by default or Origin when its CLI is available, and reports the first PR that breaks the chain.",
     replace: "Then Shipping lands only the contiguous verified run from the bottom, one PR at a time through the repository's review host, and reports the first PR that breaks the chain.",
   },
   {
     path: "docs/guide/07-overnight.md",
-    find: "- `/loop` is Cursor's built-in wake mechanism, not a pstack skill. The [Autonomous run playbook](../../skills/poteto-mode/playbooks/autonomous-run.md) uses it to re-check the finish condition on events or a heartbeat.",
-    replace: "- `/every` (user-initiated) and `manage_schedule` (in-session self-paced re-arming) are Copilot CLI's built-in wake mechanisms. The [Autonomous run playbook](../../skills/poteto-mode/playbooks/autonomous-run.md) uses them to re-check the finish condition while the session stays open.",
+    find: `A good handoff has the goal, the finish condition, permissions, and an escape hatch. It doesn't need to be long:
+
+\`\`\`text
+/poteto-mode im going to bed. migrate every caller to the new parser in a fresh worktree off <base>.
+done means zero old callers, all parser fixtures pass, old api deleted.
+keep a decision log. don't ask me before committing.
+/loop until done. if you're truly stuck after a few hours, stop and write up why.
+\`\`\`
+
+Walk through what each line buys you:
+`,
+    replace: `A good handoff has permissions, the goal, the finish condition, and an escape hatch. It takes three steps. First, turn on Copilot's autopilot mode:
+
+\`\`\`text
+/autopilot on
+\`\`\`
+
+Copilot asks what the run may do without you. [Choose its permissions](#choose-its-permissions) explains the options. Second, send the prompt. It doesn't need to be long:
+
+\`\`\`text
+/pstack:poteto-mode im going to bed. migrate every caller to the new parser in a fresh worktree off <base>.
+done means zero old callers, all parser fixtures pass, old api deleted.
+keep a decision log. don't ask me before committing.
+if you're truly stuck after a few hours, stop and write up why.
+\`\`\`
+
+Third, while the agent works on that, give autopilot the finish condition:
+
+\`\`\`text
+/autopilot finish the run above. done means zero old callers, all parser fixtures pass, old api deleted. --max-ai-credits <limit>
+\`\`\`
+
+Walk through what each line buys you:
+
+- \`/autopilot on\` comes first, so that no approval prompt opens later. An open approval prompt swallows whatever you type next, including the third step.`,
+  },
+  {
+    path: "docs/guide/07-overnight.md",
+    find: `- "don't ask me before committing" pre-answers the permission the agent would otherwise block on.
+- \`/loop\` is Cursor's built-in wake mechanism, not a pstack skill. The [Autonomous run playbook](../../skills/poteto-mode/playbooks/autonomous-run.md) uses it to re-check the finish condition on events or a heartbeat.
+- The escape hatch lets it stop at a genuine dead end and write up why, which beats eight hours of creative goal reinterpretation.
+`,
+    replace: `- "don't ask me before committing" stops the agent from asking. It doesn't approve any tool call. Only the permissions do that.
+- The escape hatch lets it stop at a genuine dead end and write up why, which beats eight hours of creative goal reinterpretation.
+- The last \`/autopilot\` keeps the run going. Copilot repeats the finish condition to the agent until the agent reports that it's met. Without one, autopilot stops after five automatic continuations by default.
+- \`--max-ai-credits\` is optional. At the limit, autopilot pauses and waits for you. One credit is $0.01.
+
+Keep the skill out of the \`/autopilot\` line, because Copilot ignores a skill named there. Start from an interactive session, because \`copilot -p\` sends \`/pstack:poteto-mode\` as plain text and no playbook loads. In the Copilot app, choose **Autopilot** and the tool permissions below the prompt field, then send the prompt.
+`,
   },
   {
     path: "docs/guide/07-overnight.md",
     find: "To stop a run on purpose, tell the agent to pause, or that you're about to go offline or restart Cursor.",
     replace: "To stop a run on purpose, tell the agent to pause, or that you're about to go offline or close Copilot CLI.",
+  },
+  {
+    path: "docs/guide/07-overnight.md",
+    find: `Saying "keep going" never triggers a pause.
+`,
+    replace: `Saying "keep going" never triggers a pause.
+
+### Choose its permissions
+
+In autopilot, Copilot denies each tool request that it would otherwise ask you about. The prompt can't change that, so decide before you leave:
+
+| Choice | What happens | Choose it when |
+|---|---|---|
+| Allow All | Every request is approved, so nothing stops the run. If the option mentions the sandbox, it also turns the sandbox off. | A bad command can't do lasting harm, for example in a container or VM with limited credentials. |
+| Assisted Permissions | An AI reviews each request, approves what it judges safe, and denies the rest. It can be wrong, so it isn't a security boundary. | You want most of the work to go through without approving everything. |
+| Manual Approval | Copilot approves read-only commands and what your allow rules cover, and denies the rest. | You started Copilot with an \`--allow-tool\` rule for each command the run needs. |
+
+Copilot's own dialog recommends Allow All, because nothing gets denied. If you aren't sure, choose Assisted Permissions. To rule a command out whatever you choose, start Copilot with a deny rule, which beats even Allow All:
+
+\`\`\`text
+copilot --deny-tool='shell(git push)'
+\`\`\`
+
+### When the run has to wait
+
+Autopilot keeps the work itself going, so it needs no timer. When the run waits for something outside the session, such as CI or a merge, the [Autonomous run playbook](../../skills/poteto-mode/playbooks/autonomous-run.md) has the agent start a background command that ends when the event happens, and Copilot wakes the agent then. For a recurring check of your own, use \`/every\`, as in \`/every 30m check whether the release branch is green\`. If your CLI doesn't offer \`/every\`, turn on experimental mode with \`/settings experimental on\`.
+
+The computer has to stay awake the whole time. \`/keep-alive on\` keeps it from sleeping while the session is open.
+`,
+  },
+  {
+    path: "docs/guide/07-overnight.md",
+    find: "Two playbooks and one skill scale the same trust up.",
+    replace: "Two playbooks and one skill scale the same trust up. Start each of them in the same three steps. Despite their names, the two Autopilot playbooks don't turn on Copilot's autopilot mode.",
+  },
+  {
+    path: "docs/guide/07-overnight.md",
+    find: "Give `/loop` a predicate that can pass or fail.",
+    replace: "Give `/autopilot` a predicate that can pass or fail.",
   },
   {
     path: "docs/guide/07-overnight.md",
@@ -1105,6 +1298,11 @@ One prompt can carry a whole refactor from research through execution:
   },
   {
     path: "docs/guide/09-make-it-yours.md",
+    find: "[Run many projects in parallel](./07-overnight.md#run-many-projects-in-parallel)",
+    replace: "[Run multiple workstreams in parallel](./07-overnight.md#run-multiple-workstreams-in-parallel)",
+  },
+  {
+    path: "docs/guide/09-make-it-yours.md",
     find: "Writing a skill matches the [Authoring or modifying a skill playbook](../../skills/poteto-mode/playbooks/authoring-a-skill.md), which routes through Cursor's built-in `create-skill`, validates the frontmatter and links, and ships the result through the Opening a PR playbook.",
     replace: "Writing a skill matches the [Authoring or modifying a skill playbook](../../skills/poteto-mode/playbooks/authoring-a-skill.md), which writes `.github/skills/<name>/SKILL.md`, validates frontmatter and links, and ships the result through the Opening a PR playbook.",
   },
@@ -1115,8 +1313,19 @@ One prompt can carry a whole refactor from research through execution:
   },
   {
     path: "docs/guide/10-recipes-and-pitfalls.md",
-    find: "![She tastes a finished dish while robots cook from a recipe box, with pinned cards reading /how, /tdd, and /loop above the counter.](./images/recipes.jpg)",
-    replace: "![She tastes a finished dish while robots cook from a recipe box, with pinned cards reading /how, /tdd, and /every above the counter.](./images/recipes.jpg)",
+    find: `im going to bed, keep going autonomously until every fixture passes. do not stop. keep a decision log i can audit in the morning.
+\`\`\`
+
+The full contract is on the [overnight page](./07-overnight.md). The short form works once the task and finish condition are already in the conversation.`,
+    replace: `/autopilot im going to bed, keep going until every fixture passes. keep a decision log i can audit in the morning.
+\`\`\`
+
+The short form works once \`/poteto-mode\` has the task in the conversation. Copilot asks what the run may do without you. The [overnight page](./07-overnight.md) explains that choice and has the full contract.`,
+  },
+  {
+    path: "docs/guide/10-recipes-and-pitfalls.md",
+    find: '"make it better" gives `/loop` nothing to check.',
+    replace: '"make it better" gives `/autopilot` nothing to check.',
   },
   {
     path: "docs/guide/10-recipes-and-pitfalls.md",
@@ -1131,6 +1340,8 @@ One prompt can carry a whole refactor from research through execution:
 ];
 
 // Global compile-time rewrites applied across all generated markdown files after EDITS.
+// Only for terms whose replacement reads correctly in any sentence. The rest belong in EDITS, and
+// wordingProblems rejects new uses until they have one.
 const GLOBAL_REWRITES = [
   [/`Task`/g, "`task`"],
   [/\bTask (tool|subagent|call)\b/g, "task $1"],
@@ -1143,15 +1354,8 @@ const GLOBAL_REWRITES = [
   [/subagent_type:\s*"generalPurpose"/g, 'agent_type: "general-purpose"'],
   [/\bgeneralPurpose\b/g, "`general-purpose`"],
   [/`run_in_background: true`/g, '`mode: "background"`'],
-  [/`readonly: true`/g, '`agent_type: "explore"` (or `"general-purpose"` with no edits)'],
-  [/`readonly: false`/g, '`agent_type: "general-purpose"`'],
   [/`file_attachments`/g, "file paths in the brief"],
-  [/\btodolist tool\b/gi, "`sql` (`todos` table)"],
-  [/\btodolist\b/gi, "`todos` table (`sql` tool)"],
-  [/\bOpen a todolist\b/g, "Insert rows into the `todos` table with `sql`"],
-  [/\bopen a todolist\b/g, "insert rows into the `todos` table with `sql`"],
-  [/\bBugbot's\b/g, "a review bot's"],
-  [/\bBugbot\b/g, "the review bot"],
+  [/\btodolist\b/gi, "todo list (the `todos` table, via `sql`)"],
   [/`claude-opus-5-5-xhigh-fast`/g, "`claude-opus-5.5` (`xhigh`)"],
   [/`claude-opus-5-5-high-fast`/g, "`claude-opus-5.5` (`high`)"],
   [/`claude-opus-5-5-medium-fast`/g, "`claude-opus-5.5` (`medium`)"],
@@ -1172,25 +1376,23 @@ const GLOBAL_REWRITES = [
   [/`~\/\.copilot\/instructions\/pstack-models\.instructions\.md`/, "`<copilot-home>/instructions/pstack-models.instructions.md` (`COPILOT_HOME` if set, otherwise `~/.copilot`)"],
   [/~\/\.copilot\/(instructions\/pstack-models\.instructions\.md|settings\.json)/g, "<copilot-home>/$1"],
   [/`\.cursor\/rules\/\*\*`/g, "`.github/copilot-instructions.md`, `.github/instructions/**`"],
-  [/\.cursor\/skills\//g, ".github/skills/"],
   [/~\/\.cursor\/skills\//g, "~/.copilot/skills/"],
-  [/`\/loop`/g, "`/every` (or `manage_schedule`)"],
-  [/(?<![\w/-])\/loop\b/g, "/every"],
+  [/\.cursor\/skills\//g, ".github/skills/"],
 ];
 
 // Validation checks after all compilation passes to prevent Cursor/POSIX leakage.
 const FORBIDDEN = [
   { label: "Task tool/subagent/call", re: /`Task`|\bTask (tool|subagent|call)\b/ },
-  { label: "AskQuestion", re: /\bAskQuestion\b/ },
+  { label: "Cursor tool name", re: /\b(AskQuestion|CallMcpTool|EditNotebook|GenerateImage|ReadLints|SemanticSearch|StrReplace|SwitchMode|TodoWrite)\b/ },
   { label: "allow_multiple", re: /\ballow_multiple\b/ },
   { label: "generalPurpose", re: /\bgeneralPurpose\b/ },
   { label: "todolist", re: /\btodolist\b/i },
   { label: "run_in_background", re: /run_in_background/ },
-  { label: "readonly: true/false", re: /readonly:\s*(true|false)/ },
+  { label: "readonly or agent mode", re: /\breadonly\b(?! __brand)|\bagent mode\b/ },
   { label: 'environment: "cloud"/"local"', re: /environment:\s*"(cloud|local)"/ },
   { label: "cloud_base_branch", re: /cloud_base_branch/ },
   { label: "file_attachments", re: /file_attachments/ },
-  { label: "Cursor model slug", re: /\bclaude-[a-z]+-\d-\d|\bclaude-fable|\bFable\b|\bgrok-\d|\bgemini-4-neon-(xhigh|high|medium|low)\b/ },
+  { label: "Fable", re: /\bFable\b/ },
   { label: "spindump", re: /\bspindump\b/i },
   { label: "pstack-models.mdc", re: /pstack-models\.mdc/ },
   { label: ".cursor/ path", re: /\.cursor\/|\.cursor-plugin/ },
@@ -1205,10 +1407,41 @@ const FORBIDDEN = [
   { label: "scripts/watch-pr", re: /scripts\/watch-pr/ },
   { label: "legacy shell helper", re: /worktree-audit\.sh|scripts\/log\.sh/ },
   { label: "Bugbot", re: /\bBugbot\b/ },
-  { label: "cursor-team-kit", re: /cursor-team-kit|\bcontrol-ui\b|\bcontrol-cli\b|\/deslop\b/ },
-  { label: "Cursor cloud / Automations / Project", re: /Cursor [Aa]utomation|cursor\.(sh|com)\/automations|Cursor [Cc]loud|[Cc]loud [Aa]gent|Cursor Project|Project worker|\/in-cloud/ },
+  { label: "cursor-team-kit", re: /cursor-team-kit|\bcontrol-ui\b|\bcontrol-cli\b|\/deslop\b|\bthe (?:\w+ )?control skill\b/ },
+  { label: "Cursor cloud / Automations / Project", re: /Cursor [Aa]utomation|cursor\.(sh|com)\/automations|Cursor [Cc]loud|[Cc]loud [Aa]gent|Cursor Project|Project worker|\/in-cloud|\bthe VM\b|root agent's store/ },
   { label: "Claude Code adapter remnant", re: /docs\/harness\/(copilot|claude-code)\.md/ },
+  { label: "doubled article", re: /\b(the|an?) (the|an?)\b/i },
 ];
+
+// The agents, tools and models that the generated text may name. Add one only after checking that Copilot has it.
+const COPILOT_AGENTS = ["code-review", "explore", "general-purpose", "research", "rubber-duck", "security-review"];
+const COPILOT_TOOLS = [
+  "apply_patch", "ask_user", "bash", "create", "edit", "glob", "grep", "list_agents", "manage_schedule", "powershell", "read_agent",
+  "read_bash", "read_powershell", "session_store_sql", "skill", "sql", "task", "view", "web_fetch", "write_agent",
+];
+const MODELS = ["claude-opus-5.5", "gemini-4-neon", "gpt-6.2-sol"];
+
+export function wordingProblems(line, pluginAgents) {
+  // Alt text describes the picture, so it may name whatever the picture shows.
+  const prose = line.replace(/!\[[^\]]*\]/g, "![]");
+  const problems = FORBIDDEN.filter(({ re }) => re.test(prose)).map(({ label }) => `contains unadapted Cursor/POSIX token (${label})`);
+  const agents = [...COPILOT_AGENTS, ...pluginAgents];
+  // A sentence or a semicolon clause is one instruction, so it may start only one type of agent.
+  for (const instruction of line.split(/(?<=[.;!?])\s+/)) {
+    const named = [...instruction.matchAll(/agent_type:\s*"([^"]+)"/g)].map((m) => m[1]);
+    for (const name of named) if (!agents.includes(name)) problems.push(`names agent ${name}, which Copilot does not have`);
+    const quoted = [...instruction.matchAll(/`"([\w:-]+)"`/g)].map((m) => m[1]).filter((name) => agents.includes(name));
+    const types = [...new Set([...named, ...quoted])];
+    if (types.length > 1) problems.push(`asks for more than one agent type in one instruction (${types.join(", ")})`);
+  }
+  for (const [, name] of line.matchAll(/`([\w-]+)` tools?\b/g)) {
+    if (!COPILOT_TOOLS.includes(name)) problems.push(`names tool ${name}, which Copilot does not have`);
+  }
+  for (const [slug] of line.matchAll(/\b(?:claude|composer|gemini|gpt|grok)-(?=[\w.-]*\d)[\w.-]*\w/g)) {
+    if (!MODELS.includes(slug)) problems.push(`names model ${slug}, which is not one of the port's defaults`);
+  }
+  return problems;
+}
 
 const SKILL_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -1319,7 +1552,7 @@ function placeAgents(tree) {
     }
     const target = `${AGENTS}/${name}.agent.md`;
     tree.delete(path);
-    tree.set(target, { bytes: Buffer.from(`---\n${kept.join("\n")}\n---\n${body}`), executable: entry.executable });
+    tree.set(target, { bytes: Buffer.from(`---\n${[...kept, AGENT_INSTRUCTIONS].join("\n")}\n---\n${body}`), executable: entry.executable });
     moves.set(path, target);
   }
   fail(problems);
@@ -1339,16 +1572,8 @@ function stripSkillFrontmatter(tree) {
   }
 }
 
-const PORT_VERSION = "0.15.49";
-
-function maxSemver(a, b) {
-  const pa = a.split(".").map(Number);
-  const pb = b.split(".").map(Number);
-  for (let i = 0; i < 3; i++) {
-    if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) > (pb[i] ?? 0) ? a : b;
-  }
-  return a;
-}
+// The port's own version, set where Copilot's /plugin screen looks for it. The description names the upstream version, so the two series can't be confused.
+const PORT_VERSION = JSON.parse(readFileSync(join(ROOT, MARKETPLACE), "utf8")).plugins[0].version;
 
 function addOverlay(tree) {
   for (const { src, dest, executable } of OVERLAYS) {
@@ -1357,8 +1582,8 @@ function addOverlay(tree) {
   const manifest = JSON.parse(readFileSync(join(SOURCE, "plugin.json"), "utf8"));
   manifest.homepage = "https://github.com/mikkovor/pstack-copilot";
   manifest.repository = manifest.homepage;
-  manifest.version = maxSemver(PORT_VERSION, manifest.version);
-  manifest.description += " Copilot CLI native port.";
+  manifest.description += ` This is the GitHub Copilot port of pstack ${manifest.version}.`;
+  manifest.version = PORT_VERSION;
   tree.set("plugin.json", { bytes: Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`), executable: false });
 }
 
@@ -1469,8 +1694,20 @@ function relink(tree, moves, index, sha) {
   }
 }
 
+// The fragments GitHub gives a file's headings.
+function anchors(markdown) {
+  let inFence = false;
+  return markdown.split("\n").flatMap((line) => {
+    if (/^\s*```/.test(line)) inFence = !inFence;
+    const heading = inFence ? undefined : line.match(/^#{1,6}\s+(.*)/)?.[1];
+    if (heading === undefined) return [];
+    return heading.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").toLowerCase().replace(/[^\w\- ]/g, "").trim().replaceAll(" ", "-");
+  });
+}
+
 function validate(tree, skills, index) {
   const problems = [];
+  const pluginAgents = [...tree.keys()].filter((path) => path.startsWith(`${AGENTS}/`)).map((path) => `pstack:${posix.basename(path, ".agent.md")}`);
   for (const skill of skills) {
     // https://agentskills.io/specification#name-field
     const frontmatter = text(tree.get(`skills/${skill}/SKILL.md`)).match(/^---\n([\s\S]*?)\n---/)?.[1] ?? "";
@@ -1488,12 +1725,17 @@ function validate(tree, skills, index) {
     text(entry)
       .split("\n")
       .forEach((line, i) => {
-        for (const { label, re } of FORBIDDEN) {
-          if (re.test(line)) problems.push(`${path}:${i + 1} contains unadapted Cursor/POSIX token (${label}): ${line.trim().slice(0, 100)}`);
-        }
+        for (const problem of wordingProblems(line, pluginAgents)) problems.push(`${path}:${i + 1} ${problem}: ${line.trim().slice(0, 100)}`);
         for (const [, href] of line.matchAll(LINK)) {
-          const target = resolve(path, href);
-          if (!target || has(tree, target)) continue;
+          const target = href.startsWith("#") ? path : resolve(path, href);
+          if (!target) continue;
+          if (has(tree, target)) {
+            const fragment = href.split("#")[1];
+            if (fragment && target.endsWith(".md") && !anchors(text(tree.get(target))).includes(fragment)) {
+              problems.push(`${path}:${i + 1} links to ${href}, but ${target} has no such heading`);
+            }
+            continue;
+          }
           if (target.startsWith("../") || index.kind(posix.join("pstack", target))) {
             problems.push(`${path} links to ${href}, which is not in the tree`);
           }
@@ -1530,6 +1772,18 @@ function onDisk() {
   );
 }
 
+// People install the plugin from main, so content that differs from it needs a higher version.
+function publishedVersionToBeat() {
+  let published;
+  try {
+    published = JSON.parse(git("-C", ROOT, "show", "origin/main:pstack/plugin.json")).version;
+  } catch {
+    return undefined; // A shallow clone doesn't have origin/main.
+  }
+  if (PORT_VERSION.localeCompare(published, "en", { numeric: true }) > 0) return undefined;
+  return git("-C", ROOT, "diff", "--name-only", "origin/main", "--", "pstack") === "" ? undefined : published;
+}
+
 function check(tree) {
   const have = onDisk();
   const tracked = modes(ROOT, "pstack");
@@ -1541,6 +1795,11 @@ function check(tree) {
   for (const path of drifted.slice(0, 20)) console.log(`pstack/${path}`);
   if (drifted.length > 0) {
     console.log(`pstack/ is out of date. Run \`${COMMAND}\`.`);
+    process.exit(1);
+  }
+  const published = publishedVersionToBeat();
+  if (published) {
+    console.log(`pstack/ differs from origin/main, which is version ${published}. Raise the version in ${MARKETPLACE} above that and run \`${COMMAND}\`.`);
     process.exit(1);
   }
   console.log("pstack/ is up to date.");
@@ -1557,10 +1816,13 @@ function write(tree) {
   if (executables.length > 0) git("-C", ROOT, "add", "--chmod=+x", "--", ...executables);
 }
 
-const { tree, sha, skills } = render();
-if (process.argv.includes("--check")) {
-  check(tree);
-} else {
-  write(tree);
-  console.log(`${skills.length} Copilot-native skills, ${EDITS.length} edits, upstream ${sha.slice(0, 7)}`);
+// The tests import this file, so run only when it is the script that Node was started with.
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+  const { tree, sha, skills } = render();
+  if (process.argv.includes("--check")) {
+    check(tree);
+  } else {
+    write(tree);
+    console.log(`${skills.length} Copilot-native skills, ${EDITS.length} edits, upstream ${sha.slice(0, 7)}`);
+  }
 }

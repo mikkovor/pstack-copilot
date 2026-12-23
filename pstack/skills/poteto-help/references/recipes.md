@@ -44,7 +44,7 @@ Swap in the real paths, skills, and done checks. Informal wording works.
 
 ## Away and back
 
-- `/poteto-mode im going to bed. <goal> in a fresh worktree off <base>. done means <checks>. keep a decision log. don't ask me before committing. /every until done. if you're truly stuck after a few hours, stop and write up why.`
+- An overnight run takes three steps, which [guide page 7](../../../docs/guide/07-overnight.md) explains. First `/autopilot on`, and choose what the run may do without asking. Then `/poteto-mode im going to bed. <goal> in a fresh worktree off <base>. done means <checks>. keep a decision log. don't ask me before committing. if you're truly stuck after a few hours, stop and write up why.` Then `/autopilot finish the run above. done means <checks>.`
 - `/show-me-your-work catch me up on what you did last night.` Read its Attention section first.
 - `/ketchup` catches you up on this chat since your last message and lists every call that waits on you.
 - `/poteto-mode full autopilot on this queue. each item is independent.`

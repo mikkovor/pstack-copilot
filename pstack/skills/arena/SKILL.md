@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Arena
 
-Open a `todos` table (`sql` tool) with one entry per phase (Frame, Fan out, Cross-judge, Pick, Graft, Verify) before launching anything.
+Open a todo list (the `todos` table, via `sql`) with one entry per phase (Frame, Fan out, Cross-judge, Pick, Graft, Verify) before launching anything.
 
 ## Phase A: Frame
 
@@ -25,7 +25,7 @@ If a candidate produces no output, proceed with N-1 and note the dropout.
 
 ## Phase C: Cross-judge
 
-After all Phase B candidates complete, spawn one read-only judge (`agent_type: "explore"`, or `"general-purpose"` with "do not edit files") from the `arena cross-judge pool` line in `<copilot-home>/instructions/pstack-models.instructions.md`, by default `claude-opus-5.5 high`, `gemini-4-neon xhigh`. The judge is never from the parent's vendor, so use the first entry from another vendor (skipping `auto`/`inherit-parent`). If you do not know the parent's model, use the first real entry and say that the vendor check did not run. If `task` rejects an entry, fall back to the nearest valid option of the same family, then the next pool entry, or skip the judge, and say so. While you read in Phase D, the judge scores each candidate, by path label, on each rubric criterion and recommends a base.
+After all Phase B candidates complete, spawn one read-only judge (`agent_type: "general-purpose"`, with "do not edit files" in the brief) from the `arena cross-judge pool` line in `<copilot-home>/instructions/pstack-models.instructions.md`, by default `claude-opus-5.5 high`, `gemini-4-neon xhigh`. The judge is never from the parent's vendor, so use the first entry from another vendor (skipping `auto`/`inherit-parent`). If you do not know the parent's model, use the first real entry and say that the vendor check did not run. If `task` rejects an entry, fall back to the nearest valid option of the same family, then the next pool entry, or skip the judge, and say so. While you read in Phase D, the judge scores each candidate, by path label, on each rubric criterion and recommends a base.
 
 ## Phase D: Pick a base
 

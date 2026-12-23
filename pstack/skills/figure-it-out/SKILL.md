@@ -10,7 +10,7 @@ When the task matches no playbook, design one. The deliverable before any code i
 
 ## Start
 
-Open a `todos` table (`sql` tool) whose first item is to read the Principles section of the [poteto-mode](../poteto-mode/SKILL.md) skill. Then add the phases below as todos.
+Open a todo list (the `todos` table, via `sql`) whose first item is to read the Principles section of the [poteto-mode](../poteto-mode/SKILL.md) skill. Then add the phases below as todos.
 
 ## Phase A: Frame
 
@@ -20,7 +20,7 @@ Ground first, then commit. Don't start the run until you can state:
 - Scope, quantified: rough units and effort, plus the blockers grounding surfaced.
 - The rigor level, biased high. One-way doors and high blast radius get more. Reversible low-stakes steps get less. Rigor is gates and artifacts, not "try harder".
 
-Present the framing and tradeoffs before committing to a long run. Reversible work proceeds (the [never-block-on-the-human](../principle-never-block-on-the-human/SKILL.md) principle skill), but a multi-hour run earns one checkpoint.
+Present the framing and tradeoffs before committing to a long run. Reversible work proceeds (the [never-block-on-the-human](../principle-never-block-on-the-human/SKILL.md) principle skill), but a multi-hour run earns one checkpoint. When the user is stepping away, also follow steps 1 and 2 of the [Autonomous run playbook](../poteto-mode/playbooks/autonomous-run.md). They cover what keeps the session running and how to wait.
 
 ## Phase B: Design the workflow
 
@@ -31,7 +31,7 @@ Decompose into atomic, independently-landable units. Sequence riskiest-unknown-f
 - Decide what fans out. Parallelize only across seams, and give each worker its own worktree or branch (the [separate-before-serializing-shared-state](../principle-separate-before-serializing-shared-state/SKILL.md) principle skill). Don't over-fan. Pick each subagent's reasoning level for the job, per the Subagents section of the [poteto-mode](../poteto-mode/SKILL.md) skill.
 - Write the designed phase list down. That list is what the human reviews.
 
-Then execute the design. Add its steps to the `todos` table (`sql` tool) as concrete items between the Phase C and Phase D entries. Run each under the Phase C loop discipline, and weave the Phase D log through them, a row as each step lands, rather than saving the whole trail for the end.
+Then execute the design. Add its steps to the todo list (the `todos` table, via `sql`) as concrete items between the Phase C and Phase D entries. Run each under the Phase C loop discipline, and weave the Phase D log through them, a row as each step lands, rather than saving the whole trail for the end.
 
 ## Phase C: Run the loop
 

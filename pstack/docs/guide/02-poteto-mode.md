@@ -114,7 +114,7 @@ A long chat accumulates context from the last task. When you change subjects, sa
 
 If you run several agents against one repository on one computer, they will fight over the working tree, ports, build outputs, and local databases. Give each editing or building worker its own local `git worktree add` checkout with separate port and DB settings, and keep concurrent heavy builds capped at 2-3.
 
-When the work has to stay local, ask for a worktree up front:
+Ask for a worktree up front:
 
 ```text
 /poteto-mode new task. branch off <base> in a fresh worktree, then port the parser change there.
@@ -138,7 +138,7 @@ When you step away, say what done means and go:
 /poteto-mode im stepping away. keep going until the migration check reports zero old callers. log your decisions.
 ```
 
-Work you'll review later routes through [`/figure-it-out`](../../skills/figure-it-out/SKILL.md), which designs the run's phases and keeps a [`/show-me-your-work`](../../skills/show-me-your-work/SKILL.md) decision log. [Run work while you sleep](./07-overnight.md) covers the full overnight contract.
+Work you'll review later routes through [`/figure-it-out`](../../skills/figure-it-out/SKILL.md), which designs the run's phases and keeps a [`/show-me-your-work`](../../skills/show-me-your-work/SKILL.md) decision log. The prompt alone doesn't keep Copilot going or approve its tool calls. [Run work while you sleep](./07-overnight.md) covers both, along with the rest of the overnight contract.
 
 **Pitfall:** don't enumerate skills in your prompt ("use /architect, then /arena, then /interrogate..."). The playbook already sequences them, and a hand-written sequence usually reorders or drops steps the playbook would have kept. Name a skill only when you want to override a specific choice.
 
