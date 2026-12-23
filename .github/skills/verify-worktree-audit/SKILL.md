@@ -13,7 +13,7 @@ description: "Verify deletion-safety invariants of copilot/scripts/worktree-audi
   - `copilot/scripts/worktree-audit.mjs` (source overlay)
   - `pstack/skills/poteto-mode/scripts/worktree-audit.mjs` (compiled plugin copy checked for byte parity)
 - **Covered functions and logic:** CLI option/base-ref resolution (`-b`, `origin/HEAD`), `run`, `git`, `normalizePath`, `dirSizeBytes`, `loadPrs` (`az` + `gh` parsing and `rankState`/`sortPrs`), session path matching, and bucket precedence for readable worktrees (`hold-wip` > `hold-open-pr` > `verify-recent-chat` > `hold-untracked` > `safe` > `review`).
-- **Baseline:** public port version `0.15.49`. Run the check against the actual overlay and generated copy after changing either one.
+- **Baseline:** commit `d8d745d`, the last one that changed the covered files. If `git log d8d745d.. -- <covered files>` lists a newer commit, confirm that the properties below still describe the code, run the check against the actual overlay and generated copy, and move this commit forward.
 
 ## Why this tool
 

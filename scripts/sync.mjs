@@ -1571,16 +1571,8 @@ function stripSkillFrontmatter(tree) {
   }
 }
 
-const PORT_VERSION = "0.15.49";
-
-function maxSemver(a, b) {
-  const pa = a.split(".").map(Number);
-  const pb = b.split(".").map(Number);
-  for (let i = 0; i < 3; i++) {
-    if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) > (pb[i] ?? 0) ? a : b;
-  }
-  return a;
-}
+// The port's own version. The description names the upstream version, so the two series can't be confused.
+const PORT_VERSION = "1.0.0";
 
 function addOverlay(tree) {
   for (const { src, dest, executable } of OVERLAYS) {
@@ -1589,8 +1581,8 @@ function addOverlay(tree) {
   const manifest = JSON.parse(readFileSync(join(SOURCE, "plugin.json"), "utf8"));
   manifest.homepage = "https://github.com/mikkovor/pstack-copilot";
   manifest.repository = manifest.homepage;
-  manifest.version = maxSemver(PORT_VERSION, manifest.version);
-  manifest.description += " Copilot CLI native port.";
+  manifest.description += ` This is the GitHub Copilot port of pstack ${manifest.version}.`;
+  manifest.version = PORT_VERSION;
   tree.set("plugin.json", { bytes: Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`), executable: false });
 }
 
@@ -1779,6 +1771,18 @@ function onDisk() {
   );
 }
 
+// People install the plugin from main, so content that differs from it needs a higher version.
+function publishedVersionToBeat() {
+  let published;
+  try {
+    published = JSON.parse(git("-C", ROOT, "show", "origin/main:pstack/plugin.json")).version;
+  } catch {
+    return undefined; // A shallow clone doesn't have origin/main.
+  }
+  if (PORT_VERSION.localeCompare(published, "en", { numeric: true }) > 0) return undefined;
+  return git("-C", ROOT, "diff", "--name-only", "origin/main", "--", "pstack") === "" ? undefined : published;
+}
+
 function check(tree) {
   const have = onDisk();
   const tracked = modes(ROOT, "pstack");
@@ -1790,6 +1794,11 @@ function check(tree) {
   for (const path of drifted.slice(0, 20)) console.log(`pstack/${path}`);
   if (drifted.length > 0) {
     console.log(`pstack/ is out of date. Run \`${COMMAND}\`.`);
+    process.exit(1);
+  }
+  const published = publishedVersionToBeat();
+  if (published) {
+    console.log(`pstack/ differs from origin/main, which is version ${published}. Raise PORT_VERSION in scripts/sync.mjs above that.`);
     process.exit(1);
   }
   console.log("pstack/ is up to date.");
