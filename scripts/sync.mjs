@@ -527,23 +527,37 @@ Apply the **unslop** skill to every line.`,
   },
   {
     path: "skills/statechart/SKILL.md",
+    find: "`scripts/statechart` runs `scripts/statechart.ts` with Node 22.18 to 22.x, Node 23.6 or later, Bun 1.1.5 or later, or Deno 2.0 or later. On native Windows, run `node --disable-warning=ExperimentalWarning <skill dir>/scripts/statechart.ts` with Node 22.18 to 22.x, or Node 23.6 or later.",
+    replace: "The commands below are for Windows (PowerShell/cmd) with Node 22.18–22.x or 23.6+. On macOS/Linux, `<skill dir>/scripts/statechart` takes the same arguments and also picks Node, Bun, or Deno automatically.",
+  },
+  {
+    path: "skills/statechart/SKILL.md",
     find: `\`\`\`sh
 <skill dir>/scripts/statechart SPEC.tla [--config FILE] [--view FILE] [--out DIR]
 \`\`\`
 
-\`scripts/statechart.ts\` is TypeScript, so run it with a runtime that can execute TypeScript. \`scripts/statechart\` is a POSIX shell script that picks one. On native Windows, run \`node --disable-warning=ExperimentalWarning <skill dir>/scripts/statechart.ts\` with Node 22.18 to 22.x, or Node 23.6 or later.
-
-The first run installs TLC and Java with mise and needs the network.`,
-    replace: `On Windows (PowerShell/cmd) with Node 22.18–22.x or 23.6+:
-
-\`\`\`powershell
+The first TLA+ run installs TLC and Java with mise and needs network access.`,
+    replace: `\`\`\`powershell
 node --disable-warning=ExperimentalWarning <skill dir>/scripts/statechart.ts SPEC.tla [--config FILE] [--view FILE] [--out DIR]
 # or: <skill dir>\\scripts\\statechart.cmd SPEC.tla [--config FILE] [--view FILE] [--out DIR]
 \`\`\`
 
-On macOS/Linux, \`<skill dir>/scripts/statechart\` also picks Node, Bun, or Deno automatically.
-
-If \`TLA2TOOLS\` (path to \`tla2tools.jar\`) and \`JAVA\` (Java 11+ binary) are set, the runner uses them directly; otherwise the first run installs TLC and Java via \`mise\` and needs the network.`,
+If \`TLA2TOOLS\` (path to \`tla2tools.jar\`) and \`JAVA\` (Java 11+ binary) are set, the runner uses them directly; otherwise the first TLA+ run installs TLC and Java via \`mise\` and needs the network.`,
+  },
+  {
+    path: "skills/statechart/SKILL.md",
+    find: `\`\`\`sh
+<skill dir>/scripts/statechart FILE.lean THEOREM [--view FILE] [--tactics] [--out DIR]
+\`\`\``,
+    replace: `\`\`\`powershell
+node --disable-warning=ExperimentalWarning <skill dir>/scripts/statechart.ts FILE.lean THEOREM [--view FILE] [--tactics] [--out DIR]
+# or: <skill dir>\\scripts\\statechart.cmd FILE.lean THEOREM [--view FILE] [--tactics] [--out DIR]
+\`\`\``,
+  },
+  {
+    path: "skills/statechart/SKILL.md",
+    find: "then a pinned `mise` `http:lean` install for `v4.34.1`.",
+    replace: "then, on macOS and Linux only, a pinned `mise` `http:lean` install for `v4.34.1`. On Windows, install Lean with [elan](https://github.com/leanprover/elan) or set `LEAN_SYSROOT` first.",
   },
 
   // Playbooks
@@ -718,13 +732,13 @@ If \`TLA2TOOLS\` (path to \`tla2tools.jar\`) and \`JAVA\` (Java 11+ binary) are 
   },
   {
     path: EVAL_PB,
-    find: "4. **Spawn N parallel candidates** on different models per the **arena** skill's Phase B. Each works in its own sanitized dir. Same prompt to each. Pick each subagent's reasoning level for the job, per the Subagents section. An agent that only dispatches, polls, or packs results runs on `claude-opus-5-5-medium-fast`.",
-    replace: "4. **Spawn N parallel candidates** on different models per the **arena** skill's Phase B. Each works in its own sanitized dir. Same prompt to each. An agent that only dispatches, polls, or packs results runs on `claude-opus-5.5` with `reasoning_effort: \"medium\"`.",
+    find: "Pick each subagent's reasoning level for the job, per the Subagents section. An agent that only dispatches, polls, or packs results runs on `claude-opus-5-5-medium-fast`.",
+    replace: "An agent that only dispatches, polls, or packs results runs on `claude-opus-5.5` with `reasoning_effort: \"medium\"`.",
   },
   {
     path: EVAL_PB,
-    find: "6. **Verify the chain from transcripts, not self-report.** Read each candidate's local transcript under the active workspace's `agent-transcripts/` directory (the system prompt names this path). Do not glob across `~/.cursor/projects/*/`. That crosses workspace boundaries and reads private chats from unrelated projects. Look at which files each candidate actually opened. Grade chain-following from the files it really read plus the shape of the code, never from the candidate's own claims.",
-    replace: "6. **Verify the chain from transcripts, not self-report.** Read each candidate's subagent transcript (`events.jsonl` under `~/.copilot/session-state/<session-id>/`, or inspect `session_store_sql` scoped to this workspace). Look at which files each candidate actually opened. Grade chain-following from the files it really read plus the shape of the code, never from the candidate's own claims.",
+    find: "Read each candidate's local transcript under the active workspace's `agent-transcripts/` directory (the system prompt names this path). Do not glob across `~/.cursor/projects/*/`. That crosses workspace boundaries and reads private chats from unrelated projects.",
+    replace: "Read each candidate's subagent transcript (`events.jsonl` under `~/.copilot/session-state/<session-id>/`, or inspect `session_store_sql` scoped to this workspace).",
   },
   {
     path: AUTHORING_SKILL,
@@ -1157,6 +1171,7 @@ const GLOBAL_REWRITES = [
   [/~\/\.cursor\/rules\/pstack-models\.mdc/g, "~/.copilot/instructions/pstack-models.instructions.md"],
   [/`~\/\.copilot\/instructions\/pstack-models\.instructions\.md`/, "`<copilot-home>/instructions/pstack-models.instructions.md` (`COPILOT_HOME` if set, otherwise `~/.copilot`)"],
   [/~\/\.copilot\/(instructions\/pstack-models\.instructions\.md|settings\.json)/g, "<copilot-home>/$1"],
+  [/`\.cursor\/rules\/\*\*`/g, "`.github/copilot-instructions.md`, `.github/instructions/**`"],
   [/\.cursor\/skills\//g, ".github/skills/"],
   [/~\/\.cursor\/skills\//g, "~/.copilot/skills/"],
   [/`\/loop`/g, "`/every` (or `manage_schedule`)"],
