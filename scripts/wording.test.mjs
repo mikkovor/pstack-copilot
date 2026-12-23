@@ -24,4 +24,9 @@ test("agents, tools and models have to exist in Copilot", () => {
 test("a rewrite that leaves Cursor's wording or broken grammar is rejected", () => {
   assert.match(problems("Spawn one investigator per source, in agent mode because readonly strips MCP access."), /readonly or agent mode/);
   assert.match(problems("the change is explicit, and the the review bot comment is only restating it"), /doubled article/);
+  assert.match(problems("Keep a decision log. /loop until done."), /\/loop/);
+});
+
+test("alt text may name what the picture shows", () => {
+  assert.equal(problems("![Pinned cards reading /how, /tdd, and /loop.](./images/recipes.jpg)"), "");
 });

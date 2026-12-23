@@ -17,27 +17,65 @@ Make the loop autonomous only after all four hold. Until then, run it while you 
 
 ## The overnight contract
 
-A good handoff has the goal, the finish condition, permissions, and an escape hatch. It doesn't need to be long:
+A good handoff has permissions, the goal, the finish condition, and an escape hatch. It takes three steps. First, turn on Copilot's autopilot mode:
 
 ```text
-/poteto-mode im going to bed. migrate every caller to the new parser in a fresh worktree off <base>.
+/autopilot on
+```
+
+Copilot asks what the run may do without you. [Choose its permissions](#choose-its-permissions) explains the options. Second, send the prompt. It doesn't need to be long:
+
+```text
+/pstack:poteto-mode im going to bed. migrate every caller to the new parser in a fresh worktree off <base>.
 done means zero old callers, all parser fixtures pass, old api deleted.
 keep a decision log. don't ask me before committing.
-/every until done. if you're truly stuck after a few hours, stop and write up why.
+if you're truly stuck after a few hours, stop and write up why.
+```
+
+Third, while the agent works on that, give autopilot the finish condition:
+
+```text
+/autopilot finish the run above. done means zero old callers, all parser fixtures pass, old api deleted. --max-ai-credits <limit>
 ```
 
 Walk through what each line buys you:
 
+- `/autopilot on` comes first, so that no approval prompt opens later. An open approval prompt swallows whatever you type next, including the third step.
 - "im going to bed" is a session override. The agent stops asking and keeps going.
 - "done means..." turns the goal into checks every iteration can run.
 - "fresh worktree off `<base>`" keeps the run from colliding with anything else you have open.
-- "don't ask me before committing" pre-answers the permission the agent would otherwise block on.
-- `/every` (user-initiated) and `manage_schedule` (in-session self-paced re-arming) are Copilot CLI's built-in wake mechanisms. The [Autonomous run playbook](../../skills/poteto-mode/playbooks/autonomous-run.md) uses them to re-check the finish condition while the session stays open.
+- "don't ask me before committing" stops the agent from asking. It doesn't approve any tool call. Only the permissions do that.
 - The escape hatch lets it stop at a genuine dead end and write up why, which beats eight hours of creative goal reinterpretation.
+- The last `/autopilot` keeps the run going. Copilot repeats the finish condition to the agent until the agent reports that it's met. Without one, autopilot stops after five automatic continuations by default.
+- `--max-ai-credits` is optional. At the limit, autopilot pauses and waits for you. One credit is $0.01.
+
+Keep the skill out of the `/autopilot` line, because Copilot ignores a skill named there. Start from an interactive session, because `copilot -p` sends `/pstack:poteto-mode` as plain text and no playbook loads. In the Copilot app, choose **Autopilot** and the tool permissions below the prompt field, then send the prompt.
 
 Because you'll review this work after stepping away, `/poteto-mode` routes it through [`/figure-it-out`](../../skills/figure-it-out/SKILL.md), which designs the run's phases before any code and wires in the decision log.
 
 To stop a run on purpose, tell the agent to pause, or that you're about to go offline or close Copilot CLI. The [Pause safely playbook](../../skills/poteto-mode/playbooks/pause-safely.md) finishes or backs out of the current step, commits a work-in-progress checkpoint, and writes a resume note. A fresh chat picks the work up from that note through the Session pickup playbook. Saying "keep going" never triggers a pause.
+
+### Choose its permissions
+
+In autopilot, Copilot denies each tool request that it would otherwise ask you about. The prompt can't change that, so decide before you leave:
+
+| Choice | What happens | Choose it when |
+|---|---|---|
+| Allow All | Every request is approved, so nothing stops the run. If the option mentions the sandbox, it also turns the sandbox off. | A bad command can't do lasting harm, for example in a container or VM with limited credentials. |
+| Assisted Permissions | An AI reviews each request, approves what it judges safe, and denies the rest. It can be wrong, so it isn't a security boundary. | You want most of the work to go through without approving everything. |
+| Manual Approval | Copilot approves read-only commands and what your allow rules cover, and denies the rest. | You started Copilot with an `--allow-tool` rule for each command the run needs. |
+
+Copilot's own dialog recommends Allow All, because nothing gets denied. If you aren't sure, choose Assisted Permissions. To rule a command out whatever you choose, start Copilot with a deny rule, which beats even Allow All:
+
+```text
+copilot --deny-tool='shell(git push)'
+```
+
+### When the run has to wait
+
+Autopilot keeps the work itself going, so it needs no timer. When the run waits for something outside the session, such as CI or a merge, the [Autonomous run playbook](../../skills/poteto-mode/playbooks/autonomous-run.md) has the agent start a background command that ends when the event happens, and Copilot wakes the agent then. For a recurring check of your own, use `/every`, as in `/every 30m check whether the release branch is green`. If your CLI doesn't offer `/every`, turn on experimental mode with `/settings experimental on`.
+
+The computer has to stay awake the whole time. `/keep-alive on` keeps it from sleeping while the session is open.
 
 ## What the loop does all night
 
@@ -71,7 +109,7 @@ For a quick status instead of an audit, run [`/ketchup`](../../skills/ketchup/SK
 
 ## When the night holds a queue, not a task
 
-The contract above drives one task to one finish condition. Some nights hold more, a queue of independent changes or a whole program. Two playbooks and one skill scale the same trust up.
+The contract above drives one task to one finish condition. Some nights hold more, a queue of independent changes or a whole program. Two playbooks and one skill scale the same trust up. Start each of them in the same three steps. Despite their names, the two Autopilot playbooks don't turn on Copilot's autopilot mode.
 
 [Autopilot-full](../../skills/poteto-mode/playbooks/autopilot-full.md) runs a queue of independent PRs to merged. Each PR gets one owner agent that carries it from build through merge, and no owner merges on its own verdict. A swarm of fresh verifiers checks the owner's code-ready head. A later rebase or minor fix gets one fresh verifier, and only new behavior or a large new diff calls the full swarm again. Only a clean verdict on the patch that merges authorizes the merge:
 
@@ -101,6 +139,6 @@ One prompt can carry a whole refactor from research through execution:
 /pstack:poteto-mode refactor this repo so its architecture is more agent friendly. use /correct and /architect on past commits and review comments to find the mistakes agents make most here. use /recall for context from past sessions. answer open questions with prototypes instead of asking me. come back with a plan backed by real data. once i approve it, run it with autopilot-stack or autopilot-full, and ask me which.
 ```
 
-**Pitfall:** a duration is not a finish condition. "work on this for 4 hours" gives the agent nothing to check, and you'll wake up to four hours of motion instead of a result. Give `/every` (or `manage_schedule`) a predicate that can pass or fail.
+**Pitfall:** a duration is not a finish condition. "work on this for 4 hours" gives the agent nothing to check, and you'll wake up to four hours of motion instead of a result. Give `/autopilot` a predicate that can pass or fail.
 
 Next: [Steer with principle names](./08-principles.md).

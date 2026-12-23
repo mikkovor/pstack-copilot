@@ -104,7 +104,8 @@ Close calls:
 Copilot CLI mappings used by pstack:
 
 - Review the branch diff directly. Verify behavior through the repo's own UI driver, CLI, service client, or library tests, whichever exercises the change.
-- Recurring checks use Copilot CLI's `/every` command or the `manage_schedule` tool; new skills are authored directly in `.github/skills/<name>/SKILL.md`.
+- Unattended work runs in Copilot's autopilot mode, with permissions chosen up front. [Guide page 7](../../docs/guide/07-overnight.md) has the steps. `/every` is only for a recurring check on something outside the session.
+- New skills are authored directly in `.github/skills/<name>/SKILL.md`.
 - pstack has no `/orchestrate` skill. If the slash menu shows `/orchestrate`, another plugin provides it.
 
 ## Playbooks and principles
@@ -115,7 +116,7 @@ Playbooks are step lists inside `/poteto-mode`, not skills, so they have no slas
 - "land the stack" runs Shipping.
 - "take over this branch" runs Session pickup.
 - "pause safely" runs Pause safely.
-- "full autopilot on this queue" runs Autopilot-full. "autopilot, don't merge" runs Autopilot-stack.
+- "full autopilot on this queue" runs Autopilot-full. "autopilot, don't merge" runs Autopilot-stack. Both are pstack playbooks. Copilot's autopilot mode is separate, and they need it while the user is away.
 - "run the eval playbook" runs Eval.
 
 Without `/pstack:poteto-mode`, a phrase such as "babysit this pr" will not load the bundled Babysit playbook. The Playbooks section of [`poteto-mode`](../poteto-mode/SKILL.md) lists every playbook. [Guide page 6](../../docs/guide/06-verify-and-ship.md) covers opening, babysitting, and landing a PR.
@@ -134,7 +135,8 @@ Principles are one-rule skills that `/poteto-mode` reads and cites in its replie
 | Runs cost more than expected | See the cost paragraph under Get set up. |
 | A skill didn't load on its own | Only `setup-pstack` and `typescript-best-practices` auto-load. The others load when you type `/pstack:<skill>` or when `/pstack:poteto-mode` reads them. |
 | Parallel agents overwrote each other | Give each editing or building worker its own local `git worktree add` checkout (with isolated ports and test DBs). |
-| An overnight run moved but finished nothing | `/every` and `manage_schedule` need a check that can pass or fail, not a duration. See [guide page 7](../../docs/guide/07-overnight.md). |
+| An overnight run stopped early | Without an objective, autopilot stops after five automatic continuations. It also denies each tool request that it would otherwise ask about. Follow the three steps on [guide page 7](../../docs/guide/07-overnight.md). |
+| An overnight run moved but finished nothing | The finish condition has to be a check that can pass or fail, not a duration. See [guide page 7](../../docs/guide/07-overnight.md). |
 | The reply claims success from a green build | Ask for the real command, flow, stored value, or profile. That's the prove-it-works principle. |
 
 For a run that drifts, [`references/prompting.md`](references/prompting.md) has one-line steers. [Guide page 10](../../docs/guide/10-recipes-and-pitfalls.md) has more pitfalls and the recipes worth copying.

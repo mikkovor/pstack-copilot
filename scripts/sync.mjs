@@ -663,7 +663,7 @@ node --disable-warning=ExperimentalWarning <skill dir>/scripts/statechart.ts FIL
   {
     path: SHIPPING,
     find: "5. **Leave the stack alone while it lands.** Step 4's move of the next PR is the only change to a branch or base, because a merge lands whatever its branch and base hold at that moment, verdict or not. On GitHub, watch the run with `scripts/watch-pr/watch-pr --queued-stack` under `/loop` until it reports `COMPLETE` at the ceiling. Pass the run's PR numbers, bottom-to-top, in `--stack-prs`, and pass the same list each time you restart the watcher. On Origin, re-read the current PR with `origin pr view <pr> --checks` each time `origin pr checks <pr> --watch` returns, until the ceiling reads merged. A base that moves to trunk when its parent merges is expected, not damage to repair. If a merge stalls, find out why before you change anything.",
-    replace: "5. **Leave the stack alone while it lands.** Step 4's move of the next PR is the only change to a branch or base. Poll the host's review and CI status using `/every` or `manage_schedule` until the ceiling reads merged. If a merge stalls, find out why before changing anything.",
+    replace: "5. **Leave the stack alone while it lands.** Step 4's move of the next PR is the only change to a branch or base. Wait for each PR with a background command that exits when the PR merges or a check fails, as `playbooks/babysit.md` does for checks. Read the PR again when you wake, and go on until the ceiling reads merged. If a merge stalls, find out why before changing anything.",
   },
   {
     path: OPENING_A_PR,
@@ -703,7 +703,7 @@ node --disable-warning=ExperimentalWarning <skill dir>/scripts/statechart.ts FIL
   {
     path: AUTOPILOT_FULL,
     find: "On the operator's go, arm `/loop 1h` to audit until no delegated work is left, because long runs drift and agents stall silently.",
-    replace: "On the operator's go, arm `/every 1h` (or `manage_schedule`) to audit until no delegated work is left, because long runs drift and agents stall silently.",
+    replace: "On the operator's go, audit every hour until no delegated work is left, because long runs drift and agents stall silently. Step 2 of `playbooks/autonomous-run.md` says how to time the ticks.",
   },
   {
     path: AUTOPILOT_FULL,
@@ -712,8 +712,18 @@ node --disable-warning=ExperimentalWarning <skill dir>/scripts/statechart.ts FIL
   },
   {
     path: AUTONOMOUS_RUN,
-    find: "2. Pick the wake mechanism using Cursor's `/loop` command (a built-in, not a pstack skill).",
-    replace: "2. Pick the wake mechanism using Copilot CLI's `/every` command (for user-initiated recurring checks) or the `manage_schedule` tool (for in-session self-paced re-arming while the session stays open).",
+    find: "1. State the exit condition as a checkable predicate before the first iteration (tests green, repro fixed, all N PRs merged, pixel-diff zero).",
+    replace: "1. State the exit condition as a checkable predicate before the first iteration (tests green, repro fixed, all N PRs merged, pixel-diff zero). If the user is leaving and the session isn't in autopilot mode, tell them before any long work to send `/autopilot on`, choose permissions, and then send `/autopilot` with this exit condition. Otherwise the run stops at the first approval prompt or when you end your turn.",
+  },
+  {
+    path: "skills/figure-it-out/SKILL.md",
+    find: "but a multi-hour run earns one checkpoint.",
+    replace: "but a multi-hour run earns one checkpoint. When the user is stepping away, also follow steps 1 and 2 of the [Autonomous run playbook](../poteto-mode/playbooks/autonomous-run.md). They cover what keeps the session running and how to wait.",
+  },
+  {
+    path: AUTONOMOUS_RUN,
+    find: "2. Pick the wake mechanism using Cursor's `/loop` command (a built-in, not a pstack skill). An event to watch (CI, a merge, a ref advancing) gets a watcher subagent that wakes you on the event, with a long time-based heartbeat as fallback. No event gets a fixed-interval heartbeat sized to when the result is worth re-checking. Pick each subagent's reasoning level for the job, per the Subagents section.",
+    replace: "2. Keep the loop going yourself. While an iteration can run, run it, and don't schedule a prompt to continue your own work. Wait only for something outside the session. For an event (CI, a merge, a ref advancing), start a background shell command that exits when it happens, with a time limit, and end your turn. Copilot wakes you when the command exits. When only time decides, use the scheduling tool you have, such as `manage_schedule`, at an interval sized to when the result is worth re-checking, and stop the schedule once the predicate is met. Without one, start a background command that sleeps until the next check. If a tool request is denied, don't retry it. Take another permitted route, or log what it blocked and go on with other work.",
   },
   {
     path: BUG_FIX,
@@ -723,7 +733,7 @@ node --disable-warning=ExperimentalWarning <skill dir>/scripts/statechart.ts FIL
   {
     path: BUG_FIX,
     find: "Drive a long or stubborn hunt with Cursor's `/loop` command.",
-    replace: "Drive a long or stubborn hunt with `/every` or `manage_schedule`.",
+    replace: "Drive a long or stubborn hunt per `playbooks/autonomous-run.md`, with a confirmed mechanism as the exit condition.",
   },
   {
     path: REFACTORING,
@@ -866,7 +876,8 @@ Copilot CLI has no persistent Custom Modes, so invoke \`/pstack:poteto-mode\` at
     replace: `Copilot CLI mappings used by pstack:
 
 - Review the branch diff directly. Verify behavior through the repo's own UI driver, CLI, service client, or library tests, whichever exercises the change.
-- Recurring checks use Copilot CLI's \`/every\` command or the \`manage_schedule\` tool; new skills are authored directly in \`.github/skills/<name>/SKILL.md\`.
+- Unattended work runs in Copilot's autopilot mode, with permissions chosen up front. [Guide page 7](../../docs/guide/07-overnight.md) has the steps. \`/every\` is only for a recurring check on something outside the session.
+- New skills are authored directly in \`.github/skills/<name>/SKILL.md\`.
 - pstack has no \`/orchestrate\` skill. If the slash menu shows \`/orchestrate\`, another plugin provides it.`,
   },
   {
@@ -891,7 +902,23 @@ Copilot CLI has no persistent Custom Modes, so invoke \`/pstack:poteto-mode\` at
 | An overnight run moved but finished nothing | \`/loop\` needs a check that can pass or fail, not a duration. See [guide page 7](../../docs/guide/07-overnight.md). |`,
     replace: `| A skill didn't load on its own | Only \`setup-pstack\` and \`typescript-best-practices\` auto-load. The others load when you type \`/pstack:<skill>\` or when \`/pstack:poteto-mode\` reads them. |
 | Parallel agents overwrote each other | Give each editing or building worker its own local \`git worktree add\` checkout (with isolated ports and test DBs). |
-| An overnight run moved but finished nothing | \`/every\` and \`manage_schedule\` need a check that can pass or fail, not a duration. See [guide page 7](../../docs/guide/07-overnight.md). |`,
+| An overnight run stopped early | Without an objective, autopilot stops after five automatic continuations. It also denies each tool request that it would otherwise ask about. Follow the three steps on [guide page 7](../../docs/guide/07-overnight.md). |
+| An overnight run moved but finished nothing | The finish condition has to be a check that can pass or fail, not a duration. See [guide page 7](../../docs/guide/07-overnight.md). |`,
+  },
+  {
+    path: "skills/poteto-help/SKILL.md",
+    find: '"autopilot, don\'t merge" runs Autopilot-stack.',
+    replace: '"autopilot, don\'t merge" runs Autopilot-stack. Both are pstack playbooks. Copilot\'s autopilot mode is separate, and they need it while the user is away.',
+  },
+  {
+    path: "skills/poteto-help/references/prompting.md",
+    find: "- Write done as checks every iteration can run, and give `/loop` that predicate.",
+    replace: "- Turn on autopilot and choose permissions first, with `/autopilot on`. In autopilot, Copilot denies what it would otherwise ask about.\n- Write done as checks every iteration can run, and give `/autopilot` that predicate after the prompt.",
+  },
+  {
+    path: "skills/poteto-help/references/recipes.md",
+    find: "- `/poteto-mode im going to bed. <goal> in a fresh worktree off <base>. done means <checks>. keep a decision log. don't ask me before committing. /loop until done. if you're truly stuck after a few hours, stop and write up why.`",
+    replace: "- An overnight run takes three steps, which [guide page 7](../../../docs/guide/07-overnight.md) explains. First `/autopilot on`, and choose what the run may do without asking. Then `/poteto-mode im going to bed. <goal> in a fresh worktree off <base>. done means <checks>. keep a decision log. don't ask me before committing. if you're truly stuck after a few hours, stop and write up why.` Then `/autopilot finish the run above. done means <checks>.`",
   },
 
   // README.md & docs/guide/
@@ -974,7 +1001,7 @@ Copilot CLI prefixes plugin skills and agents as \`/pstack:<skill>\` and \`pstac
 [\`/poteto-mode\`](./skills/poteto-mode/SKILL.md) works extremely well with cursor's \`/loop\` command. you can make cursor work for many hours without sacrificing rigor.`,
     replace: `Copilot CLI has no persistent custom modes, so start each new task with \`/pstack:poteto-mode\`.
 
-[\`/pstack:poteto-mode\`](./skills/poteto-mode/SKILL.md) pairs well with Copilot CLI's \`/every\` command and \`manage_schedule\` tool for long-running checks.`,
+to leave it running while you're away, use it with copilot's autopilot mode. the [overnight page](./docs/guide/07-overnight.md) has the three steps and the permission choice.`,
   },
   {
     path: "README.md",
@@ -1067,6 +1094,16 @@ If you run several agents against one repository on one computer, they will figh
 If you run several agents against one repository on one computer, they will fight over the working tree, ports, build outputs, and local databases. Give each editing or building worker its own local \`git worktree add\` checkout with separate port and DB settings, and keep concurrent heavy builds capped at 2-3.`,
   },
   {
+    path: "docs/guide/README.md",
+    find: "Trust before loops, an overnight contract, a decision log you can audit, and Projects and automations that scale past one agent.",
+    replace: "Trust before loops, an overnight contract with the right permissions, a decision log you can audit, and queues and parallel sessions that scale past one task.",
+  },
+  {
+    path: "docs/guide/02-poteto-mode.md",
+    find: "[Run work while you sleep](./07-overnight.md) covers the full overnight contract.",
+    replace: "The prompt alone doesn't keep Copilot going or approve its tool calls. [Run work while you sleep](./07-overnight.md) covers both, along with the rest of the overnight contract.",
+  },
+  {
     path: "docs/guide/02-poteto-mode.md",
     find: "When the work has to stay local, ask for a worktree up front:",
     replace: "Ask for a worktree up front:",
@@ -1107,13 +1144,99 @@ Copilot has loops of its own for this: \`/pr auto\` in the CLI and agent merge i
   },
   {
     path: "docs/guide/07-overnight.md",
-    find: "- `/loop` is Cursor's built-in wake mechanism, not a pstack skill. The [Autonomous run playbook](../../skills/poteto-mode/playbooks/autonomous-run.md) uses it to re-check the finish condition on events or a heartbeat.",
-    replace: "- `/every` (user-initiated) and `manage_schedule` (in-session self-paced re-arming) are Copilot CLI's built-in wake mechanisms. The [Autonomous run playbook](../../skills/poteto-mode/playbooks/autonomous-run.md) uses them to re-check the finish condition while the session stays open.",
+    find: `A good handoff has the goal, the finish condition, permissions, and an escape hatch. It doesn't need to be long:
+
+\`\`\`text
+/poteto-mode im going to bed. migrate every caller to the new parser in a fresh worktree off <base>.
+done means zero old callers, all parser fixtures pass, old api deleted.
+keep a decision log. don't ask me before committing.
+/loop until done. if you're truly stuck after a few hours, stop and write up why.
+\`\`\`
+
+Walk through what each line buys you:
+`,
+    replace: `A good handoff has permissions, the goal, the finish condition, and an escape hatch. It takes three steps. First, turn on Copilot's autopilot mode:
+
+\`\`\`text
+/autopilot on
+\`\`\`
+
+Copilot asks what the run may do without you. [Choose its permissions](#choose-its-permissions) explains the options. Second, send the prompt. It doesn't need to be long:
+
+\`\`\`text
+/pstack:poteto-mode im going to bed. migrate every caller to the new parser in a fresh worktree off <base>.
+done means zero old callers, all parser fixtures pass, old api deleted.
+keep a decision log. don't ask me before committing.
+if you're truly stuck after a few hours, stop and write up why.
+\`\`\`
+
+Third, while the agent works on that, give autopilot the finish condition:
+
+\`\`\`text
+/autopilot finish the run above. done means zero old callers, all parser fixtures pass, old api deleted. --max-ai-credits <limit>
+\`\`\`
+
+Walk through what each line buys you:
+
+- \`/autopilot on\` comes first, so that no approval prompt opens later. An open approval prompt swallows whatever you type next, including the third step.`,
+  },
+  {
+    path: "docs/guide/07-overnight.md",
+    find: `- "don't ask me before committing" pre-answers the permission the agent would otherwise block on.
+- \`/loop\` is Cursor's built-in wake mechanism, not a pstack skill. The [Autonomous run playbook](../../skills/poteto-mode/playbooks/autonomous-run.md) uses it to re-check the finish condition on events or a heartbeat.
+- The escape hatch lets it stop at a genuine dead end and write up why, which beats eight hours of creative goal reinterpretation.
+`,
+    replace: `- "don't ask me before committing" stops the agent from asking. It doesn't approve any tool call. Only the permissions do that.
+- The escape hatch lets it stop at a genuine dead end and write up why, which beats eight hours of creative goal reinterpretation.
+- The last \`/autopilot\` keeps the run going. Copilot repeats the finish condition to the agent until the agent reports that it's met. Without one, autopilot stops after five automatic continuations by default.
+- \`--max-ai-credits\` is optional. At the limit, autopilot pauses and waits for you. One credit is $0.01.
+
+Keep the skill out of the \`/autopilot\` line, because Copilot ignores a skill named there. Start from an interactive session, because \`copilot -p\` sends \`/pstack:poteto-mode\` as plain text and no playbook loads. In the Copilot app, choose **Autopilot** and the tool permissions below the prompt field, then send the prompt.
+`,
   },
   {
     path: "docs/guide/07-overnight.md",
     find: "To stop a run on purpose, tell the agent to pause, or that you're about to go offline or restart Cursor.",
     replace: "To stop a run on purpose, tell the agent to pause, or that you're about to go offline or close Copilot CLI.",
+  },
+  {
+    path: "docs/guide/07-overnight.md",
+    find: `Saying "keep going" never triggers a pause.
+`,
+    replace: `Saying "keep going" never triggers a pause.
+
+### Choose its permissions
+
+In autopilot, Copilot denies each tool request that it would otherwise ask you about. The prompt can't change that, so decide before you leave:
+
+| Choice | What happens | Choose it when |
+|---|---|---|
+| Allow All | Every request is approved, so nothing stops the run. If the option mentions the sandbox, it also turns the sandbox off. | A bad command can't do lasting harm, for example in a container or VM with limited credentials. |
+| Assisted Permissions | An AI reviews each request, approves what it judges safe, and denies the rest. It can be wrong, so it isn't a security boundary. | You want most of the work to go through without approving everything. |
+| Manual Approval | Copilot approves read-only commands and what your allow rules cover, and denies the rest. | You started Copilot with an \`--allow-tool\` rule for each command the run needs. |
+
+Copilot's own dialog recommends Allow All, because nothing gets denied. If you aren't sure, choose Assisted Permissions. To rule a command out whatever you choose, start Copilot with a deny rule, which beats even Allow All:
+
+\`\`\`text
+copilot --deny-tool='shell(git push)'
+\`\`\`
+
+### When the run has to wait
+
+Autopilot keeps the work itself going, so it needs no timer. When the run waits for something outside the session, such as CI or a merge, the [Autonomous run playbook](../../skills/poteto-mode/playbooks/autonomous-run.md) has the agent start a background command that ends when the event happens, and Copilot wakes the agent then. For a recurring check of your own, use \`/every\`, as in \`/every 30m check whether the release branch is green\`. If your CLI doesn't offer \`/every\`, turn on experimental mode with \`/settings experimental on\`.
+
+The computer has to stay awake the whole time. \`/keep-alive on\` keeps it from sleeping while the session is open.
+`,
+  },
+  {
+    path: "docs/guide/07-overnight.md",
+    find: "Two playbooks and one skill scale the same trust up.",
+    replace: "Two playbooks and one skill scale the same trust up. Start each of them in the same three steps. Despite their names, the two Autopilot playbooks don't turn on Copilot's autopilot mode.",
+  },
+  {
+    path: "docs/guide/07-overnight.md",
+    find: "Give `/loop` a predicate that can pass or fail.",
+    replace: "Give `/autopilot` a predicate that can pass or fail.",
   },
   {
     path: "docs/guide/07-overnight.md",
@@ -1174,8 +1297,19 @@ One prompt can carry a whole refactor from research through execution:
   },
   {
     path: "docs/guide/10-recipes-and-pitfalls.md",
-    find: "![She tastes a finished dish while robots cook from a recipe box, with pinned cards reading /how, /tdd, and /loop above the counter.](./images/recipes.jpg)",
-    replace: "![She tastes a finished dish while robots cook from a recipe box, with pinned cards reading /how, /tdd, and /every above the counter.](./images/recipes.jpg)",
+    find: `im going to bed, keep going autonomously until every fixture passes. do not stop. keep a decision log i can audit in the morning.
+\`\`\`
+
+The full contract is on the [overnight page](./07-overnight.md). The short form works once the task and finish condition are already in the conversation.`,
+    replace: `/autopilot im going to bed, keep going until every fixture passes. keep a decision log i can audit in the morning.
+\`\`\`
+
+The short form works once \`/poteto-mode\` has the task in the conversation. Copilot asks what the run may do without you. The [overnight page](./07-overnight.md) explains that choice and has the full contract.`,
+  },
+  {
+    path: "docs/guide/10-recipes-and-pitfalls.md",
+    find: '"make it better" gives `/loop` nothing to check.',
+    replace: '"make it better" gives `/autopilot` nothing to check.',
   },
   {
     path: "docs/guide/10-recipes-and-pitfalls.md",
@@ -1228,8 +1362,6 @@ const GLOBAL_REWRITES = [
   [/`\.cursor\/rules\/\*\*`/g, "`.github/copilot-instructions.md`, `.github/instructions/**`"],
   [/~\/\.cursor\/skills\//g, "~/.copilot/skills/"],
   [/\.cursor\/skills\//g, ".github/skills/"],
-  [/`\/loop`/g, "`/every` (or `manage_schedule`)"],
-  [/(?<![\w/-])\/loop\b/g, "/every"],
 ];
 
 // Validation checks after all compilation passes to prevent Cursor/POSIX leakage.
@@ -1274,7 +1406,9 @@ const COPILOT_TOOLS = [
 const MODELS = ["claude-opus-5.5", "gemini-4-neon", "gpt-6.2-sol"];
 
 export function wordingProblems(line, pluginAgents) {
-  const problems = FORBIDDEN.filter(({ re }) => re.test(line)).map(({ label }) => `contains unadapted Cursor/POSIX token (${label})`);
+  // Alt text describes the picture, so it may name whatever the picture shows.
+  const prose = line.replace(/!\[[^\]]*\]/g, "![]");
+  const problems = FORBIDDEN.filter(({ re }) => re.test(prose)).map(({ label }) => `contains unadapted Cursor/POSIX token (${label})`);
   const agents = [...COPILOT_AGENTS, ...pluginAgents];
   // A sentence or a semicolon clause is one instruction, so it may start only one type of agent.
   for (const instruction of line.split(/(?<=[.;!?])\s+/)) {

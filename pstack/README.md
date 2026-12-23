@@ -96,7 +96,7 @@ the full rules and playbooks live in [`skills/poteto-mode/SKILL.md`](./skills/po
 
 Copilot CLI has no persistent custom modes, so start each new task with `/pstack:poteto-mode`.
 
-[`/pstack:poteto-mode`](./skills/poteto-mode/SKILL.md) pairs well with Copilot CLI's `/every` command and `manage_schedule` tool for long-running checks.
+to leave it running while you're away, use it with copilot's autopilot mode. the [overnight page](./docs/guide/07-overnight.md) has the three steps and the permission choice.
 
 ## skills
 
