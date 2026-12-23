@@ -1773,15 +1773,16 @@ function onDisk() {
 }
 
 // People install the plugin from main, so content that differs from it needs a higher version.
-function publishedVersionToBeat() {
+export function versionProblem(version, root = ROOT) {
   let published;
   try {
-    published = JSON.parse(git("-C", ROOT, "show", "origin/main:pstack/plugin.json")).version;
+    published = JSON.parse(git("-C", root, "show", "origin/main:pstack/plugin.json")).version;
   } catch {
     return undefined; // A shallow clone doesn't have origin/main.
   }
-  if (PORT_VERSION.localeCompare(published, "en", { numeric: true }) > 0) return undefined;
-  return git("-C", ROOT, "diff", "--name-only", "origin/main", "--", "pstack") === "" ? undefined : published;
+  if (version.localeCompare(published, "en", { numeric: true }) > 0) return undefined;
+  if (git("-C", root, "diff", "--name-only", "origin/main", "--", "pstack") === "") return undefined;
+  return `pstack/ differs from version ${published}, which is already published. Raise the version in ${MARKETPLACE} above that and run \`${COMMAND}\`.`;
 }
 
 function check(tree) {
@@ -1797,9 +1798,9 @@ function check(tree) {
     console.log(`pstack/ is out of date. Run \`${COMMAND}\`.`);
     process.exit(1);
   }
-  const published = publishedVersionToBeat();
-  if (published) {
-    console.log(`pstack/ differs from origin/main, which is version ${published}. Raise the version in ${MARKETPLACE} above that and run \`${COMMAND}\`.`);
+  const problem = versionProblem(PORT_VERSION);
+  if (problem) {
+    console.log(problem);
     process.exit(1);
   }
   console.log("pstack/ is up to date.");
