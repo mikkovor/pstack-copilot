@@ -22,7 +22,7 @@ Use `/pstack:poteto-help` to find a skill, or browse the [guide](pstack/docs/gui
 
 ## What changed from Cursor
 
-The port translates Cursor tool calls, agent names, model settings, and file paths when it generates the plugin. Copilot reads the resulting skills and playbooks directly; there's no runtime adapter.
+The port translates Cursor tool calls, agent names, model settings, and file paths when it generates the plugin. Copilot reads the resulting skills and playbooks directly; there's no runtime adapter. pstack's two agents ask Copilot for your personal and repository instruction files, which custom agents don't get by default.
 
 The playbooks start with the repository's own instructions, build scripts, tests, and CI. They don't assume an application language, framework, database, operating system, or code host. A library change should be verified through its public API; a command-line change through its inputs, output, and exit status. A language-specific skill such as TypeScript best practices applies only when that language is in use.
 

@@ -35,6 +35,8 @@ const AGENT_KEYS = new Map([
   ["model", "cursor-only"],
   ["is_background", "cursor-only"],
 ]);
+// Without this, a custom agent runs without the user's instruction files, and so without their role-to-model list.
+const AGENT_INSTRUCTIONS = "include-custom-instructions: true";
 const SKILL_DROP_KEYS = new Set(["icon", "color", "paths"]);
 
 const POTETO_MODE = "skills/poteto-mode/SKILL.md";
@@ -144,7 +146,7 @@ You own every subagent's work. Review the diff and write your own summary. A sec
 
 **Use \`agent_type: "pstack:poteto-agent"\` for any subagent you spawn directly inside a playbook step.** The chat that receives \`/pstack:poteto-mode\` runs the playbook itself. Routed workflow skills ([interrogate](../interrogate/SKILL.md), [swarm](../swarm/SKILL.md)) set their own \`agent_type\`. Respect it.
 
-**Defaults for every \`task\` call.** \`mode: "background"\`, file pointers not inlined context, and explicit \`model\` + \`reasoning_effort\` per role. \`~/.copilot/instructions/pstack-models.instructions.md\` (written by [setup-pstack](../setup-pstack/SKILL.md)) loads into every new session; its per-role lines override the defaults below and the role models in routed skills. A role with no line keeps its default. A line of \`inherit-parent\` or \`auto\` omits \`model\` and \`reasoning_effort\` on \`task\` so your \`/subagents\` settings (\`subagents.agents\` in \`~/.copilot/settings.json\`) or parent session model applies. Read-only search/read briefs can use \`agent_type: "explore"\`; read-only briefs that need MCP servers use \`agent_type: "general-purpose"\` with \`"do not edit files"\` in the brief and a \`git status\` check afterward. Each code playbook reads its own line (\`feature, refactoring\`, \`bug-fix\`, \`perf-issue\`, or \`hillclimb\`), prose and judgment read \`judgment and prose\`, and trivial mechanical edits read \`swarm workers\`.
+**Defaults for every \`task\` call.** \`mode: "background"\`, file pointers not inlined context, and explicit \`model\` + \`reasoning_effort\` per role. \`~/.copilot/instructions/pstack-models.instructions.md\` (written by [setup-pstack](../setup-pstack/SKILL.md)) loads into every new session; its per-role lines override the defaults below and the role models in routed skills. A role with no line keeps its default. A line of \`inherit-parent\` or \`auto\` omits \`model\` and \`reasoning_effort\` on \`task\` so your \`/subagents\` settings (\`subagents.agents\` in \`~/.copilot/settings.json\`) or parent session model applies. Read-only search/read briefs can use \`agent_type: "explore"\`, which gets none of the user's instruction files, so put any rule it must follow in the brief; read-only briefs that need MCP servers use \`agent_type: "general-purpose"\` with \`"do not edit files"\` in the brief and a \`git status\` check afterward. Each code playbook reads its own line (\`feature, refactoring\`, \`bug-fix\`, \`perf-issue\`, or \`hillclimb\`), prose and judgment read \`judgment and prose\`, and trivial mechanical edits read \`swarm workers\`.
 
 - Code, prose, and judgment: \`model: "claude-opus-5.5"\`, \`reasoning_effort: "xhigh"\`.
 - Trivial mechanical edits: \`model: "claude-opus-5.5"\`, \`reasoning_effort: "high"\`.
@@ -1319,7 +1321,7 @@ function placeAgents(tree) {
     }
     const target = `${AGENTS}/${name}.agent.md`;
     tree.delete(path);
-    tree.set(target, { bytes: Buffer.from(`---\n${kept.join("\n")}\n---\n${body}`), executable: entry.executable });
+    tree.set(target, { bytes: Buffer.from(`---\n${[...kept, AGENT_INSTRUCTIONS].join("\n")}\n---\n${body}`), executable: entry.executable });
     moves.set(path, target);
   }
   fail(problems);
