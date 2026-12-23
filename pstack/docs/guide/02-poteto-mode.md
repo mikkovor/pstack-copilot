@@ -114,7 +114,7 @@ A long chat accumulates context from the last task. When you change subjects, sa
 
 If you run several agents against one repository on one computer, they will fight over the working tree, ports, build outputs, and local databases. Give each editing or building worker its own local `git worktree add` checkout with separate port and DB settings, and keep concurrent heavy builds capped at 2-3.
 
-When the work has to stay local, ask for a worktree up front:
+Ask for a worktree up front:
 
 ```text
 /poteto-mode new task. branch off <base> in a fresh worktree, then port the parser change there.

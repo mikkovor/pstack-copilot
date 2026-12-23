@@ -24,8 +24,8 @@ steps:
   - script: node scripts/sync.mjs --check
     displayName: Check generated plugin
 
-  - script: node --test scripts/worktrees.test.mjs
-    displayName: Exercise swarm and cleanup Git commands
+  - script: node --test "scripts/*.test.mjs"
+    displayName: Test the generator's wording checks and the shipped Git commands
 
   - script: node .github/skills/verify-worktree-audit/scripts/verify-worktree-audit.mjs
     displayName: Verify cleanup classifications in isolated repositories

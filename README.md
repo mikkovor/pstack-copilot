@@ -48,7 +48,7 @@ node scripts/sync.mjs --check
 node scripts/verify.mjs
 ```
 
-The generator normally uses the commit recorded in [`UPSTREAM`](UPSTREAM). Run `node scripts/sync.mjs --update` only to advance that pin. If it reports `FAIL edit`, an expected upstream passage changed; update the matching entry in `EDITS`. An `unadapted Cursor/POSIX token` means a new term needs a porting rule. Commit the source changes and the regenerated package together.
+The generator normally uses the commit recorded in [`UPSTREAM`](UPSTREAM). Run `node scripts/sync.mjs --update` only to advance that pin. If it reports `FAIL edit`, an expected upstream passage changed; update the matching entry in `EDITS`. An `unadapted Cursor/POSIX token`, or an agent, tool, or model that Copilot doesn't have, means new upstream text needs an edit or a porting rule. Commit the source changes and the regenerated package together.
 
 The [CI pipeline](azure-pipelines.yml) checks that the package is up to date and tests the swarm and cleanup commands in temporary Git repositories on Windows, Linux, and macOS. Those checks do not require a Copilot account.
 

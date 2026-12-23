@@ -53,6 +53,7 @@ const FEATURE = "skills/poteto-mode/playbooks/feature.md";
 const REFACTORING = "skills/poteto-mode/playbooks/refactoring.md";
 const PERF_ISSUE = "skills/poteto-mode/playbooks/perf-issue.md";
 const HILLCLIMB = "skills/poteto-mode/playbooks/hillclimb.md";
+const PROTOTYPE = "skills/poteto-mode/playbooks/prototype.md";
 const VISUAL_PARITY = "skills/poteto-mode/playbooks/visual-parity.md";
 const RUNTIME_FORENSICS = "skills/poteto-mode/playbooks/runtime-forensics.md";
 const TRACE_FORENSICS = "skills/poteto-mode/playbooks/trace-forensics.md";
@@ -334,7 +335,7 @@ disable-model-invocation: true`,
     path: "skills/arena/SKILL.md",
     find: "After all Phase B candidates complete, spawn one readonly judge from the `arena cross-judge pool` line in `~/.cursor/rules/pstack-models.mdc`, by default `claude-opus-5-5-high-fast`, `gemini-4-neon-xhigh`. The judge is never from the parent's vendor, and Fable counts as Claude for that check, so use the first entry from another vendor. An `auto` or `inherit-parent` entry is the parent model. If you do not know the parent's model, use the first real slug and say that the vendor check did not run. If the Task tool rejects a slug, use the nearest valid slug of the same family, then the next such entry, or skip the judge, and say so.",
     replace:
-      "After all Phase B candidates complete, spawn one read-only judge (`agent_type: \"explore\"`, or `\"general-purpose\"` with \"do not edit files\") from the `arena cross-judge pool` line in `~/.copilot/instructions/pstack-models.instructions.md`, by default `claude-opus-5.5 high`, `gemini-4-neon xhigh`. The judge is never from the parent's vendor, so use the first entry from another vendor (skipping `auto`/`inherit-parent`). If you do not know the parent's model, use the first real entry and say that the vendor check did not run. If `task` rejects an entry, fall back to the nearest valid option of the same family, then the next pool entry, or skip the judge, and say so.",
+      "After all Phase B candidates complete, spawn one read-only judge (`agent_type: \"general-purpose\"`, with \"do not edit files\" in the brief) from the `arena cross-judge pool` line in `~/.copilot/instructions/pstack-models.instructions.md`, by default `claude-opus-5.5 high`, `gemini-4-neon xhigh`. The judge is never from the parent's vendor, so use the first entry from another vendor (skipping `auto`/`inherit-parent`). If you do not know the parent's model, use the first real entry and say that the vendor check did not run. If `task` rejects an entry, fall back to the nearest valid option of the same family, then the next pool entry, or skip the judge, and say so.",
   },
   {
     path: "skills/swarm/SKILL.md",
@@ -358,7 +359,17 @@ Spawn all N workers in one message with \`agent_type: "general-purpose"\`, \`mod
       "Run Phase A steps 3 and 4 and Phase B of the **arena** skill, with four changes. Read the `interrogate reviewers` line in place of `arena runners`. Copy the scope's uncommitted changes into each worktree. Spawn each adversary with `agent_type: \"general-purpose\"`. In place of the arena task and rationale, give each adversary the scope, the intent, and this brief:",
   },
 
-  // recall, automate-me, reflect, ketchup, teach, show-me-your-work
+  // how, recall, automate-me, reflect, ketchup, teach, show-me-your-work
+  {
+    path: "skills/how/SKILL.md",
+    find: "Spawn one Task subagent with `subagent_type: generalPurpose` and `readonly: true` that explores and explains in one pass. Give it the user's question and this brief:",
+    replace: "Spawn one `task` subagent with `agent_type: \"general-purpose\"` that explores and explains in one pass. (`explore` doesn't fit, because it is told to skip long explanations.) Give it the user's question, \"do not edit files\", and this brief:",
+  },
+  {
+    path: "skills/recall/SKILL.md",
+    find: "Spawn one investigator subagent per source, in agent mode because readonly strips MCP access, and ask each",
+    replace: "Spawn one investigator subagent per source with `agent_type: \"general-purpose\"`, because `explore` can't reach most MCP servers, and ask each",
+  },
   {
     path: "skills/recall/SKILL.md",
     find: "Transcripts live at `~/.cursor/projects/<slug>/agent-transcripts/<uuid>/<uuid>.jsonl`, where `<slug>` is the workspace path with the leading slash dropped and each \"/\" turned into \"-\" (so `/Users/you/proj` becomes `Users-you-proj`). Every line is one chat message.",
@@ -622,6 +633,16 @@ node --disable-warning=ExperimentalWarning <skill dir>/scripts/statechart.ts FIL
     find: "# Bugbot triage\n\nUse this reference when the Babysit playbook (`../playbooks/babysit.md`) handles Bugbot or review-automation comments. The goal is not to ignore Bugbot by default. The goal is to stop treating every comment as a required code change.\n\n## Decision rubric\n\nClassify each Bugbot thread before acting:",
     replace: "# Automated review comment triage\n\nUse this reference when the Babysit playbook (`../playbooks/babysit.md`) handles Copilot Code Review or other review-automation comments. The goal is not to ignore automated reviews by default. The goal is to stop treating every comment as a required code change.\n\n## Decision rubric\n\nClassify each review-bot thread before acting:",
   },
+  ...[
+    ["and the Bugbot comment is only restating", "and the review-bot comment is only restating"],
+    ["stack-local usage Bugbot cannot see", "stack-local usage the review bot cannot see"],
+    ["Skip when: Bugbot flags", "Skip when: The review bot flags"],
+    ["or a later Bugbot reply explicitly", "or a later review-bot reply explicitly"],
+    ["Bugbot's logic-bug findings", "a review bot's logic-bug findings"],
+    ["six Bugbot passes", "six review-bot passes"],
+    ["and Bugbot claims", "and a review bot claims"],
+    ["eight Bugbot passes", "eight review-bot passes"],
+  ].map(([find, replace]) => ({ path: BUGBOT_TRIAGE, find, replace })),
   {
     path: "docs/guide/07-overnight.md",
     find: "It's a checkable finish condition, an isolated worktree or cloud agent, and a decision log you audit in the morning.",
@@ -656,6 +677,16 @@ node --disable-warning=ExperimentalWarning <skill dir>/scripts/statechart.ts FIL
     path: AUTOPILOT_FULL,
     find: "2. **Spawn one owner per PR, and keep its work where a replacement can find it.** Resolve the forge once for the program. GitHub CLI (`gh`) is the default. If `command -v origin` succeeds and Origin can resolve the repository, use `origin pr` for every PR operation. Otherwise stay on `gh` and record the fallback. Never require Graphite (`gt`). Each owner is a Cursor cloud agent that builds, opens its PR per `playbooks/opening-a-pr.md`, proves the change on the real artifact, babysits to green per `playbooks/babysit.md`, and merges once steps 4 and 5 clear it.",
     replace: "2. **Spawn one owner per PR, and keep its work where a replacement can find it.** Identify the review host and its available tooling once. Each owner is a `task` subagent in an isolated Git worktree that builds, opens its PR per `playbooks/opening-a-pr.md`, proves the change on the real artifact, babysits to green per `playbooks/babysit.md`, and merges once steps 4 and 5 clear it.",
+  },
+  {
+    path: AUTOPILOT_FULL,
+    find: "Assume the VM dies. Soon after starting, push and start a decision trail in the root agent's store (path in the system prompt) per",
+    replace: "Assume the agent dies mid-task. Soon after starting, push and start a decision trail in the root agent's session folder (its `files/` directory, whose path the root puts in every kickoff) per",
+  },
+  {
+    path: AUTOPILOT_FULL,
+    find: "a stuck-after runtime from past runs of its kind in that store, so the root can probe it",
+    replace: "a stuck-after runtime from past runs of its kind in that folder, so the root can probe it",
   },
   {
     path: AUTOPILOT_FULL,
@@ -740,7 +771,12 @@ node --disable-warning=ExperimentalWarning <skill dir>/scripts/statechart.ts FIL
   {
     path: EVAL_PB,
     find: "Read each candidate's local transcript under the active workspace's `agent-transcripts/` directory (the system prompt names this path). Do not glob across `~/.cursor/projects/*/`. That crosses workspace boundaries and reads private chats from unrelated projects.",
-    replace: "Read each candidate's subagent transcript (`events.jsonl` under `~/.copilot/session-state/<session-id>/`, or inspect `session_store_sql` scoped to this workspace).",
+    replace: "Read each candidate's events in your own session's `events.jsonl` (the session folder is named in the system prompt). Every event a subagent produced carries its `agentId`.",
+  },
+  {
+    path: PROTOTYPE,
+    find: "screenshot each variant via the control skill and drive the interaction.",
+    replace: "drive the interaction and screenshot each variant with the project's UI driver, or a browser tool when it has none.",
   },
   {
     path: AUTHORING_SKILL,
@@ -1029,6 +1065,11 @@ If you run several agents against one repository on one computer, they will figh
 If you run several agents against one repository on one computer, they will fight over the working tree, ports, build outputs, and local databases. Give each editing or building worker its own local \`git worktree add\` checkout with separate port and DB settings, and keep concurrent heavy builds capped at 2-3.`,
   },
   {
+    path: "docs/guide/02-poteto-mode.md",
+    find: "When the work has to stay local, ask for a worktree up front:",
+    replace: "Ask for a worktree up front:",
+  },
+  {
     path: "docs/guide/05-build-and-clean.md",
     find: "It doesn't load on its own, so type `/typescript-best-practices` when a task touches `.ts` or `.tsx` files.",
     replace: "Copilot CLI can select it when working with TypeScript, or you can invoke `/pstack:typescript-best-practices` directly.",
@@ -1107,6 +1148,11 @@ One prompt can carry a whole refactor from research through execution:
   },
   {
     path: "docs/guide/09-make-it-yours.md",
+    find: "[Run many projects in parallel](./07-overnight.md#run-many-projects-in-parallel)",
+    replace: "[Run multiple workstreams in parallel](./07-overnight.md#run-multiple-workstreams-in-parallel)",
+  },
+  {
+    path: "docs/guide/09-make-it-yours.md",
     find: "Writing a skill matches the [Authoring or modifying a skill playbook](../../skills/poteto-mode/playbooks/authoring-a-skill.md), which routes through Cursor's built-in `create-skill`, validates the frontmatter and links, and ships the result through the Opening a PR playbook.",
     replace: "Writing a skill matches the [Authoring or modifying a skill playbook](../../skills/poteto-mode/playbooks/authoring-a-skill.md), which writes `.github/skills/<name>/SKILL.md`, validates frontmatter and links, and ships the result through the Opening a PR playbook.",
   },
@@ -1133,6 +1179,8 @@ One prompt can carry a whole refactor from research through execution:
 ];
 
 // Global compile-time rewrites applied across all generated markdown files after EDITS.
+// Only for terms whose replacement reads correctly in any sentence. The rest belong in EDITS, and
+// wordingProblems rejects new uses until they have one.
 const GLOBAL_REWRITES = [
   [/`Task`/g, "`task`"],
   [/\bTask (tool|subagent|call)\b/g, "task $1"],
@@ -1145,15 +1193,8 @@ const GLOBAL_REWRITES = [
   [/subagent_type:\s*"generalPurpose"/g, 'agent_type: "general-purpose"'],
   [/\bgeneralPurpose\b/g, "`general-purpose`"],
   [/`run_in_background: true`/g, '`mode: "background"`'],
-  [/`readonly: true`/g, '`agent_type: "explore"` (or `"general-purpose"` with no edits)'],
-  [/`readonly: false`/g, '`agent_type: "general-purpose"`'],
   [/`file_attachments`/g, "file paths in the brief"],
-  [/\btodolist tool\b/gi, "`sql` (`todos` table)"],
-  [/\btodolist\b/gi, "`todos` table (`sql` tool)"],
-  [/\bOpen a todolist\b/g, "Insert rows into the `todos` table with `sql`"],
-  [/\bopen a todolist\b/g, "insert rows into the `todos` table with `sql`"],
-  [/\bBugbot's\b/g, "a review bot's"],
-  [/\bBugbot\b/g, "the review bot"],
+  [/\btodolist\b/gi, "todo list (the `todos` table, via `sql`)"],
   [/`claude-opus-5-5-xhigh-fast`/g, "`claude-opus-5.5` (`xhigh`)"],
   [/`claude-opus-5-5-high-fast`/g, "`claude-opus-5.5` (`high`)"],
   [/`claude-opus-5-5-medium-fast`/g, "`claude-opus-5.5` (`medium`)"],
@@ -1174,8 +1215,8 @@ const GLOBAL_REWRITES = [
   [/`~\/\.copilot\/instructions\/pstack-models\.instructions\.md`/, "`<copilot-home>/instructions/pstack-models.instructions.md` (`COPILOT_HOME` if set, otherwise `~/.copilot`)"],
   [/~\/\.copilot\/(instructions\/pstack-models\.instructions\.md|settings\.json)/g, "<copilot-home>/$1"],
   [/`\.cursor\/rules\/\*\*`/g, "`.github/copilot-instructions.md`, `.github/instructions/**`"],
-  [/\.cursor\/skills\//g, ".github/skills/"],
   [/~\/\.cursor\/skills\//g, "~/.copilot/skills/"],
+  [/\.cursor\/skills\//g, ".github/skills/"],
   [/`\/loop`/g, "`/every` (or `manage_schedule`)"],
   [/(?<![\w/-])\/loop\b/g, "/every"],
 ];
@@ -1183,16 +1224,16 @@ const GLOBAL_REWRITES = [
 // Validation checks after all compilation passes to prevent Cursor/POSIX leakage.
 const FORBIDDEN = [
   { label: "Task tool/subagent/call", re: /`Task`|\bTask (tool|subagent|call)\b/ },
-  { label: "AskQuestion", re: /\bAskQuestion\b/ },
+  { label: "Cursor tool name", re: /\b(AskQuestion|CallMcpTool|EditNotebook|GenerateImage|ReadLints|SemanticSearch|StrReplace|SwitchMode|TodoWrite)\b/ },
   { label: "allow_multiple", re: /\ballow_multiple\b/ },
   { label: "generalPurpose", re: /\bgeneralPurpose\b/ },
   { label: "todolist", re: /\btodolist\b/i },
   { label: "run_in_background", re: /run_in_background/ },
-  { label: "readonly: true/false", re: /readonly:\s*(true|false)/ },
+  { label: "readonly or agent mode", re: /\breadonly\b(?! __brand)|\bagent mode\b/ },
   { label: 'environment: "cloud"/"local"', re: /environment:\s*"(cloud|local)"/ },
   { label: "cloud_base_branch", re: /cloud_base_branch/ },
   { label: "file_attachments", re: /file_attachments/ },
-  { label: "Cursor model slug", re: /\bclaude-[a-z]+-\d-\d|\bclaude-fable|\bFable\b|\bgrok-\d|\bgemini-4-neon-(xhigh|high|medium|low)\b/ },
+  { label: "Fable", re: /\bFable\b/ },
   { label: "spindump", re: /\bspindump\b/i },
   { label: "pstack-models.mdc", re: /pstack-models\.mdc/ },
   { label: ".cursor/ path", re: /\.cursor\/|\.cursor-plugin/ },
@@ -1207,10 +1248,39 @@ const FORBIDDEN = [
   { label: "scripts/watch-pr", re: /scripts\/watch-pr/ },
   { label: "legacy shell helper", re: /worktree-audit\.sh|scripts\/log\.sh/ },
   { label: "Bugbot", re: /\bBugbot\b/ },
-  { label: "cursor-team-kit", re: /cursor-team-kit|\bcontrol-ui\b|\bcontrol-cli\b|\/deslop\b/ },
-  { label: "Cursor cloud / Automations / Project", re: /Cursor [Aa]utomation|cursor\.(sh|com)\/automations|Cursor [Cc]loud|[Cc]loud [Aa]gent|Cursor Project|Project worker|\/in-cloud/ },
+  { label: "cursor-team-kit", re: /cursor-team-kit|\bcontrol-ui\b|\bcontrol-cli\b|\/deslop\b|\bthe (?:\w+ )?control skill\b/ },
+  { label: "Cursor cloud / Automations / Project", re: /Cursor [Aa]utomation|cursor\.(sh|com)\/automations|Cursor [Cc]loud|[Cc]loud [Aa]gent|Cursor Project|Project worker|\/in-cloud|\bthe VM\b|root agent's store/ },
   { label: "Claude Code adapter remnant", re: /docs\/harness\/(copilot|claude-code)\.md/ },
+  { label: "doubled article", re: /\b(the|an?) (the|an?)\b/i },
 ];
+
+// The agents, tools and models that the generated text may name. Add one only after checking that Copilot has it.
+const COPILOT_AGENTS = ["code-review", "explore", "general-purpose", "research", "rubber-duck", "security-review"];
+const COPILOT_TOOLS = [
+  "apply_patch", "ask_user", "bash", "create", "edit", "glob", "grep", "list_agents", "manage_schedule", "powershell", "read_agent",
+  "read_bash", "read_powershell", "session_store_sql", "skill", "sql", "task", "view", "web_fetch", "write_agent",
+];
+const MODELS = ["claude-opus-5.5", "gemini-4-neon", "gpt-6.2-sol"];
+
+export function wordingProblems(line, pluginAgents) {
+  const problems = FORBIDDEN.filter(({ re }) => re.test(line)).map(({ label }) => `contains unadapted Cursor/POSIX token (${label})`);
+  const agents = [...COPILOT_AGENTS, ...pluginAgents];
+  // A sentence or a semicolon clause is one instruction, so it may start only one type of agent.
+  for (const instruction of line.split(/(?<=[.;!?])\s+/)) {
+    const named = [...instruction.matchAll(/agent_type:\s*"([^"]+)"/g)].map((m) => m[1]);
+    for (const name of named) if (!agents.includes(name)) problems.push(`names agent ${name}, which Copilot does not have`);
+    const quoted = [...instruction.matchAll(/`"([\w:-]+)"`/g)].map((m) => m[1]).filter((name) => agents.includes(name));
+    const types = [...new Set([...named, ...quoted])];
+    if (types.length > 1) problems.push(`asks for more than one agent type in one instruction (${types.join(", ")})`);
+  }
+  for (const [, name] of line.matchAll(/`([\w-]+)` tools?\b/g)) {
+    if (!COPILOT_TOOLS.includes(name)) problems.push(`names tool ${name}, which Copilot does not have`);
+  }
+  for (const [slug] of line.matchAll(/\b(?:claude|composer|gemini|gpt|grok)-(?=[\w.-]*\d)[\w.-]*\w/g)) {
+    if (!MODELS.includes(slug)) problems.push(`names model ${slug}, which is not one of the port's defaults`);
+  }
+  return problems;
+}
 
 const SKILL_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -1471,8 +1541,20 @@ function relink(tree, moves, index, sha) {
   }
 }
 
+// The fragments GitHub gives a file's headings.
+function anchors(markdown) {
+  let inFence = false;
+  return markdown.split("\n").flatMap((line) => {
+    if (/^\s*```/.test(line)) inFence = !inFence;
+    const heading = inFence ? undefined : line.match(/^#{1,6}\s+(.*)/)?.[1];
+    if (heading === undefined) return [];
+    return heading.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").toLowerCase().replace(/[^\w\- ]/g, "").trim().replaceAll(" ", "-");
+  });
+}
+
 function validate(tree, skills, index) {
   const problems = [];
+  const pluginAgents = [...tree.keys()].filter((path) => path.startsWith(`${AGENTS}/`)).map((path) => `pstack:${posix.basename(path, ".agent.md")}`);
   for (const skill of skills) {
     // https://agentskills.io/specification#name-field
     const frontmatter = text(tree.get(`skills/${skill}/SKILL.md`)).match(/^---\n([\s\S]*?)\n---/)?.[1] ?? "";
@@ -1490,12 +1572,17 @@ function validate(tree, skills, index) {
     text(entry)
       .split("\n")
       .forEach((line, i) => {
-        for (const { label, re } of FORBIDDEN) {
-          if (re.test(line)) problems.push(`${path}:${i + 1} contains unadapted Cursor/POSIX token (${label}): ${line.trim().slice(0, 100)}`);
-        }
+        for (const problem of wordingProblems(line, pluginAgents)) problems.push(`${path}:${i + 1} ${problem}: ${line.trim().slice(0, 100)}`);
         for (const [, href] of line.matchAll(LINK)) {
-          const target = resolve(path, href);
-          if (!target || has(tree, target)) continue;
+          const target = href.startsWith("#") ? path : resolve(path, href);
+          if (!target) continue;
+          if (has(tree, target)) {
+            const fragment = href.split("#")[1];
+            if (fragment && target.endsWith(".md") && !anchors(text(tree.get(target))).includes(fragment)) {
+              problems.push(`${path}:${i + 1} links to ${href}, but ${target} has no such heading`);
+            }
+            continue;
+          }
           if (target.startsWith("../") || index.kind(posix.join("pstack", target))) {
             problems.push(`${path} links to ${href}, which is not in the tree`);
           }
@@ -1559,10 +1646,12 @@ function write(tree) {
   if (executables.length > 0) git("-C", ROOT, "add", "--chmod=+x", "--", ...executables);
 }
 
-const { tree, sha, skills } = render();
-if (process.argv.includes("--check")) {
-  check(tree);
-} else {
-  write(tree);
-  console.log(`${skills.length} Copilot-native skills, ${EDITS.length} edits, upstream ${sha.slice(0, 7)}`);
+if (import.meta.main) {
+  const { tree, sha, skills } = render();
+  if (process.argv.includes("--check")) {
+    check(tree);
+  } else {
+    write(tree);
+    console.log(`${skills.length} Copilot-native skills, ${EDITS.length} edits, upstream ${sha.slice(0, 7)}`);
+  }
 }

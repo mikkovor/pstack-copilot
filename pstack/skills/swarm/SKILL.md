@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 ## Start
 
-Open a `todos` table (`sql` tool) with one entry per phase before launching anything.
+Open a todo list (the `todos` table, via `sql`) with one entry per phase before launching anything.
 
 1. Frame
 2. Fan out
