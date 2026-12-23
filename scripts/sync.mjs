@@ -10,6 +10,7 @@ const CHECKOUT = join(ROOT, ".upstream");
 const SOURCE = join(CHECKOUT, "pstack");
 const OUT = join(ROOT, "pstack");
 const PIN = join(ROOT, "UPSTREAM");
+const MARKETPLACE = ".github/plugin/marketplace.json";
 const REMOTE = "https://github.com/cursor/plugins";
 const AGENTS = "com.github.copilot/agents";
 const COMMAND = "node scripts/sync.mjs";
@@ -1571,8 +1572,8 @@ function stripSkillFrontmatter(tree) {
   }
 }
 
-// The port's own version. The description names the upstream version, so the two series can't be confused.
-const PORT_VERSION = "1.0.0";
+// The port's own version, set where Copilot's /plugin screen looks for it. The description names the upstream version, so the two series can't be confused.
+const PORT_VERSION = JSON.parse(readFileSync(join(ROOT, MARKETPLACE), "utf8")).plugins[0].version;
 
 function addOverlay(tree) {
   for (const { src, dest, executable } of OVERLAYS) {
@@ -1798,7 +1799,7 @@ function check(tree) {
   }
   const published = publishedVersionToBeat();
   if (published) {
-    console.log(`pstack/ differs from origin/main, which is version ${published}. Raise PORT_VERSION in scripts/sync.mjs above that.`);
+    console.log(`pstack/ differs from origin/main, which is version ${published}. Raise the version in ${MARKETPLACE} above that and run \`${COMMAND}\`.`);
     process.exit(1);
   }
   console.log("pstack/ is up to date.");
