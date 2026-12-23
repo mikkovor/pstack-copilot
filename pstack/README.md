@@ -94,7 +94,7 @@ when invoked it:
 
 the full rules and playbooks live in [`skills/poteto-mode/SKILL.md`](./skills/poteto-mode/SKILL.md).
 
-Copilot CLI has no persistent custom modes, so start each new task with `/pstack:poteto-mode`.
+a skill attaches to the prompt that names it, so start each new task with `/pstack:poteto-mode`. copilot can keep a custom agent on for a whole session (`/agent` or `copilot --agent`), but pstack doesn't have one for the main chat. `pstack:poteto-agent` is written for delegates.
 
 to leave it running while you're away, use it with copilot's autopilot mode. the [overnight page](./docs/guide/07-overnight.md) has the three steps and the permission choice.
 
@@ -260,7 +260,7 @@ type [`/automate-me`](./skills/automate-me/SKILL.md). it mines your recent trans
 
 models are configurable too. type [`/setup-pstack`](./skills/setup-pstack/SKILL.md). it detects the models you have access to and writes a small always-applied rule mapping each role (code, judgment, the review panels) to a model. every skill reads it and falls back to sensible defaults when the rule is absent, so you override only what you want.
 
-when a default changes, a rule written before the change still pins the old default until you run `/setup-pstack` again. that run replaces the old defaults it recognizes and keeps any other role whose model differs from the default. to drop a pin it does not recognize, delete that role's line or the file first.
+when a default changes, a rule written before the change still pins the old one, and `/setup-pstack` can't tell it from a model you chose. so a rerun keeps the line, shows you the current default beside it, and lets you switch. you can also delete that role's line.
 
 ## license
 

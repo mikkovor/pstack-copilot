@@ -47,7 +47,7 @@ If cost is the worry, say where the tokens go and how to spend fewer. pstack spe
 
 `/pstack:poteto-mode` matches the task to a playbook, copies the playbook's steps into the `todos` table via `sql`, and opens other skills as the steps need them. A good prompt states the goal and how to tell it's done. It doesn't list skills, because a hand-written sequence tends to drop or reorder steps the playbook would keep. Read [`references/prompting.md`](references/prompting.md) before you help word one. [Guide page 2](../../docs/guide/02-poteto-mode.md) has examples.
 
-Copilot CLI has no persistent Custom Modes, so invoke `/pstack:poteto-mode` at the start of each new task. Mid-chat, "new task" makes it match a fresh playbook. To start a delegate yourself, use `agent_type: "pstack:poteto-agent"` and include the absolute path to this copy of [poteto-mode](../poteto-mode/SKILL.md) in the brief.
+A skill attaches to the prompt that names it, so start each new task with `/pstack:poteto-mode`. A custom agent picked with `/agent` or `copilot --agent` does stay on for the whole session, but pstack has none for the main chat, because `pstack:poteto-agent` is written for delegates. Mid-chat, "new task" makes the skill match a fresh playbook. To start a delegate yourself, use `agent_type: "pstack:poteto-agent"` and include the absolute path to this copy of [poteto-mode](../poteto-mode/SKILL.md) in the brief.
 
 ## Pick a skill
 

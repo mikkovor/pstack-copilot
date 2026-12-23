@@ -252,7 +252,7 @@ The default role-to-model mapping is shown in step 5 below. If \`~/.copilot/inst
 
 **(b) Apply it.** Build the working table from the skill defaults (using the newest \`gpt-*\` model for the third panel seat, e.g. \`gpt-6.2-sol high\`), and on a re-run keep any role the user customized by model family, list, or alias (\`inherit-parent\`, \`auto\`). Each role has a target effort moved by the budget: \`large\` keeps the default's effort, \`medium\` lowers it one step, and \`small\` lowers it two steps on \`xhigh > high > medium > low\` (clamped at \`low\`, never above \`xhigh\`). Update the effort token (last token) of every real \`<model> <effort>\` entry to the target effort, or the highest effort supported by that model at or below target. \`inherit-parent\` and \`auto\` do not change.
 
-**(c) Show the roles and confirm.** Show every role with its \`<model> <effort>\`, marking any model unavailable in the \`task\` schema as needing a choice. Ask via \`ask_user\` whether to accept as-is or change specific roles, offering detected models at \`xhigh\` or below plus \`inherit-parent\` and \`auto\`. For panel roles (\`arena runners\`, \`interrogate reviewers\`), one subagent runs per comma-separated entry. \`arena cross-judge pool\` is an ordered fallback list; Arena runs one judge from a vendor different from the parent session's model (and skips \`inherit-parent\`/\`auto\`). \`swarm workers\` is the default model for every worker unless a race assigns one per arm.
+**(c) Show the roles and confirm.** Show every role with its \`<model> <effort>\`, marking any model unavailable in the \`task\` schema as needing a choice. Where a role's model differs from its step 5 default, show that default beside it, because the line may pin an old default rather than the user's choice. Ask via \`ask_user\` whether to accept as-is or change specific roles, offering detected models at \`xhigh\` or below plus \`inherit-parent\` and \`auto\`. For panel roles (\`arena runners\`, \`interrogate reviewers\`), one subagent runs per comma-separated entry. \`arena cross-judge pool\` is an ordered fallback list; Arena runs one judge from a vendor different from the parent session's model (and skips \`inherit-parent\`/\`auto\`). \`swarm workers\` is the default model for every worker unless a race assigns one per arm.
 
 ### 4. Validate
 
@@ -469,17 +469,22 @@ Apply the **unslop** skill to every line.`,
   {
     path: "skills/ketchup/SKILL.md",
     find: "A visual is a picture: a screenshot, a video, a Mermaid diagram, a chart or diagram from `/visualize`, or a generated image.",
-    replace: "A visual is a Mermaid diagram, or a screenshot, chart, or SVG/HTML file saved to disk (Copilot CLI runs in a terminal and cannot render inline images or videos).",
+    replace: "A visual is a Mermaid diagram in your reply, or a screenshot, video, chart, or SVG/HTML file saved to disk.",
+  },
+  {
+    path: "skills/ketchup/SKILL.md",
+    find: "Embed inline the screenshots and videos the work produced, then any diagram that explains a change.",
+    replace: "Link the screenshots and videos the work produced, then draw any diagram that explains a change.",
   },
   {
     path: "skills/ketchup/SKILL.md",
     find: "Embed screenshots and videos inline when the change is visible, not only as links. If a visible change has none, mark its summary line \"No screenshot yet,\" and say there what changed on screen. Draw diagrams and charts from facts you have: a Mermaid diagram for how things connect and a `/visualize` chart for numbers. Never invent a number, and never draw or generate a picture of a screen you did not capture. Link only artifacts that exist.",
-    replace: "Include Mermaid diagrams inline in your reply and link screenshots or saved charts/HTML files by disk path when the change is visible. If a visible change has no captured artifact yet, mark its summary line \"No screenshot yet,\" and say there what changed on screen. Draw diagrams from facts you have and never invent a number or fake a capture. Link only artifacts that exist.",
+    replace: "Copilot CLI prints a Mermaid block as its source, so keep each diagram small enough to read that way. Link each file as `[short name](full path)`, because the CLI shows Markdown image syntax as plain text. Some terminals, such as Ghostty, kitty, and WezTerm, can show a PNG, JPEG, GIF, or WebP file that you open with `view`. Do that for a picture the user has to see, and tell them to expand that tool call. If a visible change has no captured artifact yet, mark its summary line \"No screenshot yet,\" and say there what changed on screen. Draw diagrams from facts you have and never invent a number or fake a capture. Link only artifacts that exist.",
   },
   {
     path: "skills/teach/SKILL.md",
     find: "When the idea is spatial, like layout, overlap, scroll position, or a before and after, reach for the image-generation tool and draw it marker-on-whiteboard style with a few short labels, since image models garble long text. Generate that picture, don't settle for describing it in words. The build-up rule holds for generated images too. A single simple point needs no figure.",
-    replace: "When the idea is spatial, like layout, overlap, scroll position, or before and after, draw a clean ASCII diagram, Mermaid flowchart, or write a small SVG file to disk and share its path (Copilot CLI runs in a terminal and cannot render inline images). The build-up rule holds for diagrams too. A single simple point needs no figure.",
+    replace: "When the idea is spatial, like layout, overlap, scroll position, or before and after, draw a clean ASCII diagram or a Mermaid flowchart in the reply, or save a small SVG or PNG file and link it. Copilot CLI prints a Mermaid block as its source, and some terminals can show a PNG that you open with `view`. The build-up rule holds for diagrams too. A single simple point needs no figure.",
   },
   {
     path: "skills/show-me-your-work/SKILL.md",
@@ -849,7 +854,7 @@ If cost is the worry, say where the tokens go and how to spend fewer. pstack spe
 
 \`/pstack:poteto-mode\` matches the task to a playbook, copies the playbook's steps into the \`todos\` table via \`sql\`, and opens other skills as the steps need them. A good prompt states the goal and how to tell it's done. It doesn't list skills, because a hand-written sequence tends to drop or reorder steps the playbook would keep. Read [\`references/prompting.md\`](references/prompting.md) before you help word one. [Guide page 2](../../docs/guide/02-poteto-mode.md) has examples.
 
-Copilot CLI has no persistent Custom Modes, so invoke \`/pstack:poteto-mode\` at the start of each new task. Mid-chat, "new task" makes it match a fresh playbook. To start a delegate yourself, use \`agent_type: "pstack:poteto-agent"\` and include the absolute path to this copy of [poteto-mode](../poteto-mode/SKILL.md) in the brief.`,
+A skill attaches to the prompt that names it, so start each new task with \`/pstack:poteto-mode\`. A custom agent picked with \`/agent\` or \`copilot --agent\` does stay on for the whole session, but pstack has none for the main chat, because \`pstack:poteto-agent\` is written for delegates. Mid-chat, "new task" makes the skill match a fresh playbook. To start a delegate yourself, use \`agent_type: "pstack:poteto-agent"\` and include the absolute path to this copy of [poteto-mode](../poteto-mode/SKILL.md) in the brief.`,
   },
   {
     path: "skills/poteto-help/SKILL.md",
@@ -999,7 +1004,7 @@ Copilot CLI prefixes plugin skills and agents as \`/pstack:<skill>\` and \`pstac
     find: `to keep [\`/poteto-mode\`](./skills/poteto-mode/SKILL.md) on across turns, pick it from the \`/\` menu and press option+enter (mac) or alt+enter (windows) instead of enter. that makes it a [custom mode](https://cursor.com/docs/skills#using-a-skill-as-a-custom-mode), which cursor offers in the agents window and the cli. it stays in context every turn until you exit the mode. plain enter attaches it to one message only.
 
 [\`/poteto-mode\`](./skills/poteto-mode/SKILL.md) works extremely well with cursor's \`/loop\` command. you can make cursor work for many hours without sacrificing rigor.`,
-    replace: `Copilot CLI has no persistent custom modes, so start each new task with \`/pstack:poteto-mode\`.
+    replace: `a skill attaches to the prompt that names it, so start each new task with \`/pstack:poteto-mode\`. copilot can keep a custom agent on for a whole session (\`/agent\` or \`copilot --agent\`), but pstack doesn't have one for the main chat. \`pstack:poteto-agent\` is written for delegates.
 
 to leave it running while you're away, use it with copilot's autopilot mode. the [overnight page](./docs/guide/07-overnight.md) has the three steps and the permission choice.`,
   },
@@ -1031,6 +1036,11 @@ cursor already has a great plan mode which works great with pstack. but personal
     replace: `## why are there no planning skills?
 
 Copilot CLI already has a built-in plan mode which works great with pstack. personally, i don't believe in planning: the best spec is code. if you do want to make a plan, [\`/pstack:poteto-mode\`](./skills/poteto-mode/SKILL.md) covers it, but it's not a default.`,
+  },
+  {
+    path: "README.md",
+    find: "when a default changes, a rule written before the change still pins the old default until you run `/setup-pstack` again. that run replaces the old defaults it recognizes and keeps any other role whose model differs from the default. to drop a pin it does not recognize, delete that role's line or the file first.",
+    replace: "when a default changes, a rule written before the change still pins the old one, and `/setup-pstack` can't tell it from a model you chose. so a rerun keeps the line, shows you the current default beside it, and lets you switch. you can also delete that role's line.",
   },
   {
     path: "README.md",
@@ -1076,8 +1086,13 @@ Copilot CLI prefixes plugin skills as \`/pstack:<skill>\` (and \`/<skill>\` when
   },
   {
     path: "docs/guide/01-setup.md",
+    find: "When a default changes, a rule written before the change still pins the old default until you run `/setup-pstack` again. That run replaces the old defaults it recognizes, tells you which, and keeps your other choices. To drop a pin it does not recognize, delete that role's line or the file first.",
+    replace: "When a default changes, a rule written before the change still pins the old one, and `/setup-pstack` can't tell it from a model you chose. So a rerun keeps the line, shows you the current default beside it, and lets you switch. You can also delete that role's line.",
+  },
+  {
+    path: "docs/guide/01-setup.md",
     find: "From here you can type normal follow-ups. To keep `/poteto-mode` on for the whole chat, pick it from the `/` menu with Option+Enter (Mac) or Alt+Enter (Windows) instead of Enter. That makes it a [Custom Mode](https://cursor.com/docs/skills#using-a-skill-as-a-custom-mode), which stays in context on every turn until you exit it. Custom Modes are available in the Agents Window and the CLI. Plain Enter attaches the skill to one message, and it fades as the chat moves on.",
-    replace: "From here you can type normal follow-ups. Copilot CLI attaches skills per invocation rather than as persistent Custom Modes, so invoke `/pstack:poteto-mode` at the start of each new task.",
+    replace: "From here you can type normal follow-ups. A skill attaches to the prompt that names it, so start each new task with `/pstack:poteto-mode`. Copilot can keep a custom agent on for a whole session, with `/agent` or `copilot --agent`, but pstack doesn't have one for the main chat. Its `pstack:poteto-agent` is written for delegates.",
   },
   {
     path: "docs/guide/02-poteto-mode.md",

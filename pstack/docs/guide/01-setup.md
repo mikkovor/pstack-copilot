@@ -25,7 +25,7 @@ Run:
 
 The defaults are the same as the `large` budget. Code, prose, and judgment run on `claude-opus-5.5` at `xhigh` reasoning, and the review panels and swarm workers run at `high`. No role runs above `xhigh`. Outside a review panel, `gpt-6.2-sol` runs only when you name it for a task or after two `claude-opus-5.5` runs of the same brief fail their check. `medium` lowers each role one level and `small` lowers it two, and both spend fewer tokens.
 
-You only override what you care about. A role with no line in the rule keeps the skill's default. To restore a default, delete that role's line. A rerun of `/setup-pstack` keeps any role whose model differs from the default. When a default changes, a rule written before the change still pins the old default until you run `/setup-pstack` again. That run replaces the old defaults it recognizes, tells you which, and keeps your other choices. To drop a pin it does not recognize, delete that role's line or the file first.
+You only override what you care about. A role with no line in the rule keeps the skill's default. To restore a default, delete that role's line. A rerun of `/setup-pstack` keeps any role whose model differs from the default. When a default changes, a rule written before the change still pins the old one, and `/setup-pstack` can't tell it from a model you chose. So a rerun keeps the line, shows you the current default beside it, and lets you switch. You can also delete that role's line.
 
 You might be wondering what happens if you use Auto. Set a role to `inherit-parent` or `auto` and pstack omits the subagent `model` field, so the subagent inherits your parent chat model. Both values mean the same thing, and neither is a model slug. For a panel role the value is a list, and one subagent runs per entry, so the list length sets the panel size. Setup also configures `swarm workers`, the default model for every `/swarm` worker unless a race names a model for each arm.
 
@@ -60,6 +60,6 @@ Pick something real but small, and describe it the way you'd describe it to a co
 
 Watch the todo list. Its first items are the matched playbook's steps copied in, the Feature playbook for this prompt.
 
-From here you can type normal follow-ups. Copilot CLI attaches skills per invocation rather than as persistent Custom Modes, so invoke `/pstack:poteto-mode` at the start of each new task.
+From here you can type normal follow-ups. A skill attaches to the prompt that names it, so start each new task with `/pstack:poteto-mode`. Copilot can keep a custom agent on for a whole session, with `/agent` or `copilot --agent`, but pstack doesn't have one for the main chat. Its `pstack:poteto-agent` is written for delegates.
 
 Next: [Route work through `/poteto-mode`](./02-poteto-mode.md).
