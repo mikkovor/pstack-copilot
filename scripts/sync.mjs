@@ -621,7 +621,9 @@ node --disable-warning=ExperimentalWarning <skill dir>/scripts/statechart.ts FIL
   {
     path: BABYSIT,
     find: "- Use `gh` by default, or `origin pr` when Origin's CLI resolves the repository. Never require Graphite (`gt`). On GitHub, status comes from the mode's watcher at `scripts/watch-pr/watch-pr`. In `check` mode pass `--status-only`. The watcher covers GitHub only. On Origin, use `origin pr view <pr> --checks` and `origin pr checks <pr> --watch`.",
-    replace: "- Identify the review host from the branch's remote. Use its configured CLI, API, or project integration to read review threads and CI. If no integration is available, report which status you could not verify; do not infer it from local Git state.",
+    replace: `- Identify the review host from the branch's remote. Use its configured CLI, API, or project integration to read conflicts, review threads, and CI. If no integration is available, report which status you could not verify; do not infer it from local Git state.
+- Wait with a background command, not by polling. In \`drive\` mode, while checks are pending, start a background shell command that exits when they finish, then end your turn. Copilot wakes you when it exits. On GitHub that is \`gh pr checks <pr> --watch --interval 60\`, which exits nonzero if a check failed. Discard its output, because it reprints every check at each refresh. Elsewhere, use the host CLI's watch command, or a loop that reads the status once a minute and exits when no check is pending. After a push, let the new checks register first, because \`gh\` exits at once when it finds none. Set a time limit, so a hung check still wakes you. On waking, read conflicts, threads, and CI again, because comments can arrive while checks run.
+- Copilot has its own loops for this job, \`/pr auto\` in the CLI and agent merge in the app. They also resolve conflicts, they skip this playbook's triage, and agent merge can merge when the user has turned that on. Suggest one only when the user wants that, and never start your own watch on a PR that one of them is driving.`,
   },
   {
     path: BABYSIT,
@@ -1088,6 +1090,15 @@ If you run several agents against one repository on one computer, they will figh
     path: "docs/guide/06-verify-and-ship.md",
     find: "Babysit watches the PR, with a bundled watcher on GitHub or the Origin CLI when it's available, and takes blockers in order:",
     replace: "Babysit watches the review request using the repository's configured host and takes blockers in order:",
+  },
+  {
+    path: "docs/guide/06-verify-and-ship.md",
+    find: "Babysit stops at merge-ready. It never merges, even with everything green, because merging is a different decision.",
+    replace: `While checks run, the agent waits on a background command and wakes when they finish, so keep the session open.
+
+Babysit stops at merge-ready. It never merges, even with everything green, because merging is a different decision.
+
+Copilot has loops of its own for this: \`/pr auto\` in the CLI and agent merge in the app. They need no playbook, but they also resolve conflicts for you, and agent merge can merge if you turn that on. Let either Copilot's loop or Babysit drive a PR, not both.`,
   },
   {
     path: "docs/guide/06-verify-and-ship.md",

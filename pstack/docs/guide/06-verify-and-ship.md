@@ -147,7 +147,11 @@ Babysit watches the review request using the repository's configured host and ta
 /poteto-mode check on pr 123. anything outstanding?
 ```
 
+While checks run, the agent waits on a background command and wakes when they finish, so keep the session open.
+
 Babysit stops at merge-ready. It never merges, even with everything green, because merging is a different decision.
+
+Copilot has loops of its own for this: `/pr auto` in the CLI and agent merge in the app. They need no playbook, but they also resolve conflicts for you, and agent merge can merge if you turn that on. Let either Copilot's loop or Babysit drive a PR, not both.
 
 ## Land the stack with Shipping
 
