@@ -1772,8 +1772,14 @@ function onDisk() {
   );
 }
 
+// Plain x.y.z. A label doesn't make a version higher: SemVer puts 1.0.0-rc.1 below 1.0.0, and 1.0.0+build.2 level with it.
+const PLAIN_VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+
 // People install the plugin from main, so content that differs from it needs a higher version.
 export function versionProblem(version, root = ROOT) {
+  if (!PLAIN_VERSION.test(version)) {
+    return `${MARKETPLACE} lists version ${JSON.stringify(version)}. Use three plain numbers, such as 1.0.1, and run \`${COMMAND}\`.`;
+  }
   let published;
   try {
     published = JSON.parse(git("-C", root, "show", "origin/main:pstack/plugin.json")).version;

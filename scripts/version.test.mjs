@@ -27,6 +27,16 @@ function publishPlugin(t, version) {
   return { root, published };
 }
 
+test("changed content needs a higher version without a label", (t) => {
+  const { root, published } = publishPlugin(t, "1.0.9");
+  const clone = join(root, "clone");
+  git(root, "clone", published, clone);
+  writeFileSync(join(clone, "pstack", "README.md"), "changed");
+
+  for (const version of ["1.0.9", "1.0.9-rc.1", "1.0.9+build.2", "1.1.0-rc.1"]) assert.ok(versionProblem(version, clone), `${version} must be rejected`);
+  for (const version of ["1.0.10", "1.1.0"]) assert.equal(versionProblem(version, clone), undefined);
+});
+
 test("a push to main is compared with the commit before it", (t) => {
   const workflow = readFileSync(new URL("../.github/workflows/checks.yml", import.meta.url), "utf8");
   const command = workflow.match(/run: git (fetch .*)/)?.[1];
